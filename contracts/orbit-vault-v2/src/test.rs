@@ -485,3 +485,117 @@ fn fund_rejects_non_owner_and_bad_amount() {
     assert_eq!(zero, Err(Ok(Error::InvalidAmount)));
     assert_eq!(f.client.get_policy().vault_balance, FUNDED);
 }
+
+// ---------------------------------------------------------------------------
+// Negative-control (guard-deletion) tests.
+//
+// Each test below is written so that deleting exactly one guard in
+// `pay` turns the suite red: the payment the guard blocks would
+// succeed, the asserted error would not occur, and the asserted
+// unchanged balance would move. The mutation each test catches is
+// named in its doc comment. Verified 14 Dec 2026 by actually applying
+// the invoice-used, window-cap, and allowlist mutations locally and
+// watching the matching test fail, then restoring lib.rs unchanged
+// CI (.github/workflows/ci.yml) runs this suite on every push/PR.
+// ---------------------------------------------------------------------------
+
+/// Mutation caught: removing the `auth.used` check in `pay`
+/// (InvoiceAlreadyUsed). Without it, the replay below pays a second
+/// time and the supplier balance reaches 40 instead of staying 25.
+#[test]
+fn negative_control_invoice_used_guard() {
+    let f = setup();
+    approve(&f, 1, &f.supplier, 40);
+    f.client.pay(&invoice_id(&f.env, 1), &f.supplier, &25);
+    let replay = f.client.try_pay(&invoice_id(&f.env, 1), &f.supplier, &15);
+    assert_eq!(replay, Err(Ok(Error::InvoiceAlreadyUsed)));
+    assert_eq!(f.token_client.balance(&f.supplier), 25);
+    assert_eq!(f.client.get_policy().spent_total, 25);
+}
+
+/// Mutation caught: removing the rolling-window cap check in `pay`
+/// (OverWindowCap). Without it, spending past WINDOW_CAP inside one
+/// trailing window succeeds.
+#[test]
+fn negative_control_window_cap_guard() {
+    let f = setup();
+    approve(&f, 1, &f.supplier, 100);
+    f.client.pay(&invoice_id(&f.env, 1), &f.supplier, &100);
+    approve(&f, 2, &f.supplier, 50);
+    f.client.pay(&invoice_id(&f.env, 2), &f.supplier, &50);
+    // Window is now exactly full (150/150); one more unit must block.
+    approve(&f, 3, &f.supplier, 1);
+    let over = f.client.try_pay(&invoice_id(&f.env, 3), &f.supplier, &1);
+    assert_eq!(over, Err(Ok(Error::OverWindowCap)));
+    assert_eq!(f.token_client.balance(&f.supplier), WINDOW_CAP);
+    assert_eq!(f.client.get_policy().window_spent, WINDOW_CAP);
+}
+
+/// Mutation caught: removing the allowlist re-check in `pay`
+/// (WrongDestination). Without it, an invoice approved before the
+/// supplier was removed stays payable to the removed supplier.
+#[test]
+fn negative_control_allowlist_recheck_guard() {
+    let f = setup();
+    f.client.add_supplier(&f.supplier2);
+    approve(&f, 1, &f.supplier2, 30);
+    f.client.remove_supplier(&f.supplier2);
+    let result = f.client.try_pay(&invoice_id(&f.env, 1), &f.supplier2, &30);
+    assert_eq!(result, Err(Ok(Error::WrongDestination)));
+    assert_eq!(f.token_client.balance(&f.supplier2), 0);
+}
+
+/// Mutation caught: treating a missing invoice authorization as
+/// payable (removing the InvoiceNotApproved `ok_or`). Without it, an
+/// agent-invented invoice pays out with no owner approval at all.
+#[test]
+fn negative_control_invoice_not_approved_guard() {
+    let f = setup();
+    let result = f.client.try_pay(&invoice_id(&f.env, 77), &f.supplier, &10);
+    assert_eq!(result, Err(Ok(Error::InvoiceNotApproved)));
+    assert_eq!(f.token_client.balance(&f.supplier), 0);
+    assert_eq!(f.client.get_policy().vault_balance, FUNDED);
+}
+
+/// Mutation caught: removing the `amount > auth.max_amount` check in
+/// `pay` (OverInvoiceAmount). Without it, the agent can raise an
+/// approved 40-unit invoice to the per-payment cap.
+#[test]
+fn negative_control_over_invoice_amount_guard() {
+    let f = setup();
+    approve(&f, 1, &f.supplier, 40);
+    let result = f
+        .client
+        .try_pay(&invoice_id(&f.env, 1), &f.supplier, &PER_PAYMENT_CAP);
+    assert_eq!(result, Err(Ok(Error::OverInvoiceAmount)));
+    assert_eq!(f.token_client.balance(&f.supplier), 0);
+}
+
+/// Mutation caught: removing the supplier-binding check in `pay`
+/// (WrongSupplierForInvoice). Without it, an invoice approved for one
+/// allowlisted supplier can be redirected to another allowlisted
+/// supplier — allowlist alone does not stop redirection.
+#[test]
+fn negative_control_wrong_supplier_binding_guard() {
+    let f = setup();
+    f.client.add_supplier(&f.supplier2);
+    approve(&f, 1, &f.supplier, 40);
+    let result = f.client.try_pay(&invoice_id(&f.env, 1), &f.supplier2, &40);
+    assert_eq!(result, Err(Ok(Error::WrongSupplierForInvoice)));
+    assert_eq!(f.token_client.balance(&f.supplier2), 0);
+    assert_eq!(f.token_client.balance(&f.supplier), 0);
+}
+
+/// Mutation caught: removing the revoked check in `pay` (Revoked).
+/// Without it, a pending approved invoice stays payable after the
+/// owner revoked (vault would be empty post-refund, so this also
+/// pins the error precedence: Revoked, not InsufficientBalance).
+#[test]
+fn negative_control_revoked_guard() {
+    let f = setup();
+    approve(&f, 1, &f.supplier, 40);
+    f.client.revoke_and_refund();
+    let result = f.client.try_pay(&invoice_id(&f.env, 1), &f.supplier, &40);
+    assert_eq!(result, Err(Ok(Error::Revoked)));
+    assert_eq!(f.token_client.balance(&f.supplier), 0);
+}
