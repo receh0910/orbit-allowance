@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  contracts:
+    name: Soroban contract tests (v1 + v2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test orbit-vault-v2 (invoice-bound headline contract)
+        run: cargo test -p orbit-vault-v2
+      - name: Test orbit-vault (v1 live demo vault / fallback)
+        run: cargo test -p orbit-vault
+
+  node-surface:
+    name: Node examples + MCP tool syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # Syntax-check only: the examples simulate against live testnet RPC
+      # when run for real, which CI must not depend on (and the 16 Dec
+      # 2026 testnet reset would break). `node --check` parses each file
+      # without executing it, so a syntax regression still fails CI.
+      - name: Syntax-check examples and MCP tool
+        run: |
+          node --check examples/agent-pays-invoice.mjs
+          node --check examples/x402-challenge-check.mjs
+          node --check tools/mcp-pay-invoice/server.mjs
+          node --check tools/mcp-pay-invoice/orbit.mjs
