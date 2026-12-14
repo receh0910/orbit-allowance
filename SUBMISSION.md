@@ -1,6 +1,6 @@
 # DoraHacks BUIDL draft — Orbit Allowance
 
-> Draft only. Not submitted. Fill repo/demo/video links at submission time.
+> Draft only. Not submitted. Repo/demo/video links filled; re-verify after 16 Dec testnet reset re-deploy.
 
 ## Title
 
@@ -11,18 +11,24 @@
 A capped, expiring, destination-allowlisted Soroban vault that lets a
 small-business owner delegate supplier payments to an AI agent without
 giving it the treasury key or an unrestricted balance — the network
-enforces the budget, not a prompt.
+enforces the budget, not a prompt. ("Cannot exceed" = cannot exceed
+from this vault, assuming correct initialization; the contract is
+unaudited and the cap does not bind funds the agent holds elsewhere.)
 
 ## Problem
 
-AI agents are starting to spend money, but Stellar's documented classic
-patterns for delegated spending (multisig, claimable balances) provide no
+AI agents are starting to spend money. Spend-policy vaults already
+exist in other ecosystems, and Stellar's documented classic patterns
+for delegated spending (multisig, claimable balances) provide no
 destination allow-list and no per-period spend rule
 (https://developers.stellar.org/docs/tools/cli/agent-cli/guides/delegate-spending).
 Once funds are claimed, they are the agent's outright. For a small
-business, that means choosing between not automating payments at all and
-trusting agent software with money it could redirect or overspend —
-exactly what a prompt injection or a buggy agent would do.
+business delegating a supplier-invoice job, that means choosing between
+not automating payments at all and trusting agent software with money
+it could redirect or overspend — exactly what a prompt injection or a
+buggy agent would do. Orbit Allowance's angle is accounts-payable
+controls for that job: approved supplier, job-sized caps, invoice
+reference on every payment, owner revoke/refund, and auditable proof.
 
 ## Solution
 
@@ -39,10 +45,13 @@ One small Soroban contract, `OrbitVault`, holds the funds and the policy:
   the same call and the policy is dead.
 
 The demo page (`web/index.html`, single static file, no build step, no
-wallet needed) walks a judge through the real testnet run in six steps
-and reads the final policy state back live via a read-only
-`get_policy()` RPC simulation, falling back to recorded proof with the
-source labeled either way.
+wallet needed) has two parts: a **recorded replay** of the completed
+testnet run in six steps (that policy is revoked — labeled as a
+recording), and a **judge sandbox** against a fresh live vault where a
+judge can edit destination/amount and run a real `pay` simulation via
+Soroban RPC (no signing, nothing submitted). The page attempts a live
+read-only `get_policy()` read of the fresh vault and falls back to
+recorded proof with the source labeled either way.
 
 ## Stellar 2026 tech choices
 
@@ -56,10 +65,11 @@ source labeled either way.
   contract.
 - **Contract events** (`Initialized`, `Funded`, `Payment`, `Revoked`) —
   judge-readable audit trail tied to invoice references.
-- **Storage TTL extension** on every mutation — a live policy cannot
-  archive mid-use.
-- **Testnet + Friendbot** throwaway identities — full proof at $0;
-  mainnet is a deployment parameter, not a code change.
+- **Storage TTL extension** on every mutation, reducing archive risk
+  (an idle policy can still archive eventually).
+- **Testnet + Friendbot** throwaway identities — full proof at $0. The
+  same code path would run on mainnet, but mainnet would require
+  constructor-arg initialization, an audit, and a real pilot first.
 
 ## Proof (Stellar testnet, 14 Dec 2026)
 
@@ -80,6 +90,18 @@ Vault contract:
 | Owner revoke + refund | [tx `b93a69fc…`](https://stellar.expert/explorer/testnet/tx/b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391) | 40 XLM refunded; vault 0 |
 | Agent pays after revoke | simulation-rejected, `Error(Contract, #5)` | Revoked |
 
+**Fresh live demo policy:** a second vault from the same WASM,
+[`CCZPD6QB…GCRI`](https://lab.stellar.org/r/testnet/contract/CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI),
+was deployed 14 Dec 2026, funded 60 XLM (supplier-only, 25/60 caps,
+expires 31 Jan 2027), and left live and non-revoked for judging.
+Deploy [tx `c4557d69…`](https://stellar.expert/explorer/testnet/tx/c4557d690c99da4fe080475ed16dd070f94e71d2fcff267d6e5bdc738e70daf1) ·
+initialize [tx `be435b22…`](https://stellar.expert/explorer/testnet/tx/be435b220d4c29d6114b706eb692d65fd401aa45481470f1f564f89b6b0e97a1) ·
+fund [tx `fd70eab3…`](https://stellar.expert/explorer/testnet/tx/fd70eab350390c42093c2117ae11c550c1930eeb52bfdddd41aa7cd6b662e5ac).
+Judge sandbox simulations against it: supplier 20 XLM simulates OK,
+wrong destination → `Error(Contract, #8)`, 30 XLM → `Error(Contract,
+#9)`. **Testnet reset 16 Dec 2026:** this vault may vanish at reset —
+re-deploy/re-proof after 16 Dec and update IDs before submitting.
+
 Honest note: blocked attempts have no tx hash because the Stellar CLI
 simulates first and refuses to submit a failing transaction. The
 simulation runs the real contract against live testnet state; identical
@@ -91,8 +113,8 @@ checks are unit-tested. We label this instead of inventing hashes.
 - One agent, one allowlisted destination, one policy per vault instance
   (deploy one vault per job — cheap and auditable).
 - Total cap + expiry only; no rolling-window reset yet.
-- Native XLM tested; other SAC tokens (e.g. USDC) are an `initialize`
-  parameter, untested and not claimed.
+- Native XLM tested end-to-end; the contract is designed to accept any
+  SAC token id in `initialize` (e.g. USDC), untested for other tokens.
 - `initialize` is permissionless-once; deployer initializes in the same
   flow. Constructor args would remove the race.
 
@@ -107,12 +129,15 @@ checks are unit-tested. We label this instead of inventing hashes.
    for agent frameworks).
 5. Audit + mainnet pilot with a real small-business user.
 
-## Links (fill at submission)
+## Links
 
-- Public repo: _TODO_
-- Live demo (GitHub Pages `web/index.html`): _TODO_
-- Demo video (2–3 min): _TODO_
-- Contract (testnet): https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU
+- Public repo: https://github.com/receh0910/orbit-allowance
+- Live demo: https://receh0910.github.io/orbit-allowance/
+- Demo video (2:38, Unlisted): https://youtu.be/YGJLtqTithA
+  (shows the v1 flow; if stage-2 v2 changes the flow materially, re-cut before submission)
+- Contract (testnet, historical proof run): https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU
+- Live demo vault (testnet, non-revoked, expires 31 Jan 2027): https://lab.stellar.org/r/testnet/contract/CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI
+- Agent integration guide: `INTEGRATION.md` in the repo
 
 ---
 
@@ -126,19 +151,20 @@ every claim on screen is a real testnet artifact.
 ### 0:00–0:10 — Hook (demo page, step 1 visible)
 
 > "This AI agent needs to pay a supplier — but I will not give it my
-> treasury key. So I gave it a budget it physically cannot exceed."
+> treasury key. So I gave it a budget it cannot exceed — from this
+> vault, the contract simply won't let it."
 >
 > On screen: title + policy card — supplier only, max 25 XLM per
 > payment, max 60 total. Cursor traces the three numbers.
 
-### 0:10–0:35 — The problem and the gap (scroll to "Why Stellar")
+### 0:10–0:35 — The problem (scroll to "Why Stellar")
 
 > "Stellar's own agent-spending guide says the classic patterns have no
 > destination allow-list and no spend rule. Once an agent claims funds,
-> they're gone. Orbit Allowance is the missing policy layer: one Soroban
-> contract that holds the money and the rules."
+> they're gone. Orbit Allowance brings accounts-payable controls to
+> that job: one Soroban contract that holds the money and the rules."
 >
-> On screen: "documented gap" card, then back to top.
+> On screen: "accounts-payable controls" card, then back to top.
 
 ### 0:35–1:05 — Allowed payment (click Next → step 2, then explorer tab)
 
@@ -172,17 +198,20 @@ every claim on screen is a real testnet artifact.
 
 ### 2:05–2:35 — Proof and code (scroll proof table; terminal flash)
 
-> "Everything is verifiable: deploy, initialize, fund, payment, refund —
-> on-chain, linked here. Seven of seven unit tests pass against a real
-> Stellar Asset Contract, including total-cap and expiry edges. The
-> demo page even reads the final policy back live from testnet RPC."
+> "The allowed payment and refund are on-chain and linked here; the
+> blocked attempts are simulation-rejected and labeled. Seven of seven
+> unit tests pass against a real Stellar Asset Contract. And this
+> isn't only a recording: a fresh vault is live right now — watch me
+> simulate a payment against it, and a blocked one."
 >
-> On screen: proof table, live-policy badge, `cargo test` 7 passed.
+> On screen: proof table, judge sandbox simulate allowed + blocked,
+> `cargo test` 7 passed.
 
 ### 2:35–3:00 — Close (back to top, step 1)
 
 > "Orbit Allowance: bounded authority for AI agents, enforced by
 > Stellar. Roadmap: rolling daily caps, USDC, an agent SDK one-liner.
-> Testnet prototype today — the policy layer agent payments are missing."
+> Testnet prototype today — accounts-payable controls for agent
+> payments, enforced by Stellar."
 >
 > On screen: title card; end on the claim line.

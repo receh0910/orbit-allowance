@@ -1,1 +1,88 @@
-{"balances_xlm":{"blocked_destination_before_and_after":"10000.0000000","owner_after_revoke_refund":"9978.2916325","owner_before_revoke":"9938.2924536","supplier_after_payment":"10020.0000000","supplier_before_payment":"10000.0000000","vault_final":"0"},"blocked_attempts":{"kind":"simulation-rejected, never submitted on-chain (Stellar CLI simulates first and refuses to send a failing transaction); no tx hash exists for these, by design of the tooling","over_per_payment_cap_30_xlm":"HostError: Error(Contract, #9) = OverPerPaymentCap","pay_after_revoke_1_xlm":"HostError: Error(Contract, #5) = Revoked","wrong_destination_10_xlm":"HostError: Error(Contract, #8) = WrongDestination"},"contract_id":"CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU","contract_lab_url":"https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU","date_utc":"2026-12-14","explorer_base":"https://stellar.expert/explorer/testnet/tx/","final_policy_state":{"remaining_cap_stroops":"400000000","revoked":true,"spent_total_stroops":"200000000","vault_balance_stroops":"0"},"identities_throwaway_testnet":{"agent":"GBAVYQRG6FI6JYWDGFASXQ2ASPYNTRF2APZCU3JANHOEVWYTLUX2J5H5","blocked_destination":"GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI","owner":"GAZCX75RRQ5IAIUV65AZSBE76D6NSFZB2W4YVDHCMHHZSHTO5XEE3FFM","supplier_allowlisted":"GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z"},"native_xlm_sac_contract_id":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","network":"Stellar testnet","network_passphrase":"Test SDF Network ; September 2015","policy":{"expires_at_unix":1797849573,"funded_stroops":"600000000","per_payment_cap_stroops":"250000000","per_payment_cap_xlm":"25","total_cap_stroops":"600000000","total_cap_xlm":"60"},"project":"Orbit Allowance","transactions":{"allowed_payment_20_xlm_invoice_INV-2026-001":"066190ccd0045a7b814bdef9d5705d229ef0029b85f1bdf664835c37e95728cb","deploy":"34f8f2c6739961e386a953dc6c99dd0745b4d5b0c177834671b5b6d0972ff940","fund_60_xlm":"45107b733ae9bb66f76c8d761ea46ec53299b05c44188dc132477e80b9f302aa","initialize":"6e896864b8051e540276f36f0e7fe529133db2e211d1f20e8b59cca1c8b59d48","revoke_and_refund_40_xlm":"b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391","wasm_upload":"54b11c6c3a0fd3948ac93f35b8755653c16bd202e8c49476adcd5d00d737e31d"},"unit_tests":"cargo test -p orbit-vault: 7 passed, 0 failed (allowed pay, wrong destination, over per-payment cap, over total cap, expired, pay-after-revoke + refund, double-revoke)","wasm_hash":"6d4c38f8e18fb7f9ab168fbd09fe7b50485707a599ddc073286047ce75bdaa62","wasm_size_bytes_optimized":8110}
+{
+  "balances_xlm": {
+    "blocked_destination_before_and_after": "10000.0000000",
+    "owner_after_revoke_refund": "9978.2916325",
+    "owner_before_revoke": "9938.2924536",
+    "supplier_after_payment": "10020.0000000",
+    "supplier_before_payment": "10000.0000000",
+    "vault_final": "0"
+  },
+  "blocked_attempts": {
+    "kind": "simulation-rejected, never submitted on-chain (Stellar CLI simulates first and refuses to send a failing transaction); no tx hash exists for these, by design of the tooling",
+    "over_per_payment_cap_30_xlm": "HostError: Error(Contract, #9) = OverPerPaymentCap",
+    "pay_after_revoke_1_xlm": "HostError: Error(Contract, #5) = Revoked",
+    "wrong_destination_10_xlm": "HostError: Error(Contract, #8) = WrongDestination"
+  },
+  "contract_id": "CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU",
+  "contract_lab_url": "https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU",
+  "date_utc": "2026-12-14",
+  "explorer_base": "https://stellar.expert/explorer/testnet/tx/",
+  "final_policy_state": {
+    "remaining_cap_stroops": "400000000",
+    "revoked": true,
+    "spent_total_stroops": "200000000",
+    "vault_balance_stroops": "0"
+  },
+  "identities_throwaway_testnet": {
+    "agent": "GBAVYQRG6FI6JYWDGFASXQ2ASPYNTRF2APZCU3JANHOEVWYTLUX2J5H5",
+    "blocked_destination": "GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI",
+    "owner": "GAZCX75RRQ5IAIUV65AZSBE76D6NSFZB2W4YVDHCMHHZSHTO5XEE3FFM",
+    "supplier_allowlisted": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z"
+  },
+  "live_policy": {
+    "contract_id": "CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI",
+    "contract_lab_url": "https://lab.stellar.org/r/testnet/contract/CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI",
+    "note": "Fresh non-revoked demo vault deployed 14 Dec 2026 for judging; left live and funded. Historical proof above is the completed deploy/pay/revoke run.",
+    "policy": {
+      "destination_supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "expires_at_unix": 1801353600,
+      "expires_at_utc": "2027-01-31T00:00:00Z",
+      "funded_xlm": "60",
+      "per_payment_cap_xlm": "25",
+      "total_cap_xlm": "60"
+    },
+    "reset_warning": "Deployed before the 16 Dec 2026 testnet reset; expect to re-deploy after reset before submission.",
+    "sandbox_simulation_verified_2026_12_14": {
+      "method": "Soroban RPC simulateTransaction against live vault (no signing, nothing submitted)",
+      "pay_supplier_20_xlm": "simulation succeeded (auth entry returned)",
+      "pay_supplier_30_xlm": "HostError: Error(Contract, #9) = OverPerPaymentCap",
+      "pay_wrong_destination_10_xlm": "HostError: Error(Contract, #8) = WrongDestination"
+    },
+    "state_at_deploy": {
+      "remaining_cap_stroops": "600000000",
+      "revoked": false,
+      "spent_total_stroops": "0",
+      "vault_balance_stroops": "600000000"
+    },
+    "transactions": {
+      "deploy": "c4557d690c99da4fe080475ed16dd070f94e71d2fcff267d6e5bdc738e70daf1",
+      "fund_60_xlm": "fd70eab350390c42093c2117ae11c550c1930eeb52bfdddd41aa7cd6b662e5ac",
+      "initialize": "be435b220d4c29d6114b706eb692d65fd401aa45481470f1f564f89b6b0e97a1"
+    },
+    "wasm_hash": "6d4c38f8e18fb7f9ab168fbd09fe7b50485707a599ddc073286047ce75bdaa62"
+  },
+  "native_xlm_sac_contract_id": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "network": "Stellar testnet",
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "policy": {
+    "expires_at_unix": 1797849573,
+    "funded_stroops": "600000000",
+    "per_payment_cap_stroops": "250000000",
+    "per_payment_cap_xlm": "25",
+    "total_cap_stroops": "600000000",
+    "total_cap_xlm": "60"
+  },
+  "project": "Orbit Allowance",
+  "testnet_reset_warning": "Stellar testnet reset scheduled 16 Dec 2026: testnet state (including the live_policy vault) may vanish at reset. Re-deploy, re-initialize, re-fund and re-proof the live policy after 16 Dec 2026, and update contract IDs/tx hashes in README/SUBMISSION/web before submission. Historical tx links may also stop resolving.",
+  "transactions": {
+    "allowed_payment_20_xlm_invoice_INV-2026-001": "066190ccd0045a7b814bdef9d5705d229ef0029b85f1bdf664835c37e95728cb",
+    "deploy": "34f8f2c6739961e386a953dc6c99dd0745b4d5b0c177834671b5b6d0972ff940",
+    "fund_60_xlm": "45107b733ae9bb66f76c8d761ea46ec53299b05c44188dc132477e80b9f302aa",
+    "initialize": "6e896864b8051e540276f36f0e7fe529133db2e211d1f20e8b59cca1c8b59d48",
+    "revoke_and_refund_40_xlm": "b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391",
+    "wasm_upload": "54b11c6c3a0fd3948ac93f35b8755653c16bd202e8c49476adcd5d00d737e31d"
+  },
+  "unit_tests": "cargo test -p orbit-vault: 7 passed, 0 failed (allowed pay, wrong destination, over per-payment cap, over total cap, expired, pay-after-revoke + refund, double-revoke)",
+  "wasm_hash": "6d4c38f8e18fb7f9ab168fbd09fe7b50485707a599ddc073286047ce75bdaa62",
+  "wasm_size_bytes_optimized": 8110
+}
