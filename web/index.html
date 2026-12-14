@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbit Allowance — Give your AI agent a budget it physically cannot exceed</title>
-<meta name="description" content="A capped, expiring, destination-allowlisted Soroban spending vault on Stellar testnet. Live proof: allowed payment, blocked attempts, owner revoke/refund.">
+<meta name="description" content="A capped, expiring, destination-allowlisted Soroban spending vault on Stellar testnet. Recorded proof run plus a live judge sandbox: simulate agent payments against a funded testnet vault.">
 <style>
   :root{
     --bg:#070b16; --bg2:#0b1224; --card:#101a33; --card2:#0d162c;
@@ -87,6 +87,12 @@
   .card h3{margin:0 0 8px;font-size:16px}
   .card p,.card li{color:var(--muted);font-size:14.5px}
   ul{margin:6px 0;padding-left:20px}
+  .sandbox-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .sandbox-form label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  .sandbox-form input,.sandbox-form select{width:100%;background:#0a1329;border:1px solid var(--line);
+    border-radius:10px;color:var(--text);padding:10px 12px;font-size:14px;font-family:var(--mono)}
+  .sandbox-form .full{grid-column:1/-1}
+  @media (max-width:880px){.sandbox-form{grid-template-columns:1fr}}
   footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);color:var(--faint);font-size:13.5px}
   @media (max-width:880px){.panels{grid-template-columns:1fr}.panel{min-height:0}.grid2{grid-template-columns:1fr}
     table{font-size:13px} th:nth-child(3),td:nth-child(3){display:none}}
@@ -100,17 +106,25 @@
   <p class="sub">An online-shop owner needs an AI agent to pay a supplier — without handing it the
   treasury key. Orbit Allowance locks XLM in a Soroban vault with a policy the network enforces:
   <b>approved supplier only · max 25 XLM per payment · max 60 XLM total · expires</b>.
-  The agent pays inside the policy, or the contract blocks it. Walk the real testnet run below.</p>
+  The agent pays inside the policy, or the contract blocks it. "Cannot exceed" means cannot exceed
+  <b>from this vault</b> (unaudited testnet prototype; the cap does not bind funds held elsewhere).
+  Below: a recorded replay of the completed proof run, then a live sandbox you can try yourself.</p>
   <div class="badges">
     <span class="badge">Network <b>Stellar testnet</b></span>
     <span class="badge">Contract <b>Soroban (Rust)</b></span>
     <span class="badge">Asset <b>native XLM via SAC</b></span>
     <span class="badge">Unit tests <b>7 / 7 pass</b></span>
-    <span class="badge live" id="live-badge">Policy state <b>checking live RPC…</b></span>
+    <span class="badge live" id="live-badge">Live demo vault <b>checking live RPC…</b></span>
   </div>
 
-  <!-- interactive step-through -->
-  <div class="stepper" aria-label="Interactive walkthrough of the testnet run">
+  <!-- recorded replay -->
+  <section style="margin-top:30px">
+    <h2>Recorded replay — completed proof run</h2>
+    <p>Six steps recorded from the real 14 Dec 2026 testnet run. That policy ended revoked;
+    this is a replay of recorded proof, not live interaction. For live interaction, use the
+    judge sandbox further down against a fresh funded vault.</p>
+  </section>
+  <div class="stepper" aria-label="Recorded replay of the completed testnet run">
     <div class="stepper-top">
       <div class="step-title"><span class="n" id="step-n">1 / 6</span><span id="step-title">Owner sets the policy</span></div>
       <div class="controls">
@@ -134,7 +148,7 @@
       <div class="bar" aria-hidden="true"><i id="spent-bar" style="width:0%"></i></div>
       <div class="bar-note"><span id="spent-note">Spent 0 XLM</span><span id="vault-note">Vault 60 XLM</span></div>
       <div class="row" style="margin-top:10px"><span class="k">Status</span><span class="v" id="policy-status">ACTIVE</span></div>
-      <p class="src" id="policy-src">Source: <b>recorded proof (proof.json)</b> — live check running…</p>
+      <p class="src" id="policy-src">Replay source: <b>recorded proof (proof.json)</b>. Live-vault check running…</p>
     </div>
 
     <!-- Agent attempt -->
@@ -148,10 +162,56 @@
     <div class="panel">
       <h2>Panel 3</h2><p class="who">🧾 Proof / receipt</p>
       <div id="proof-body"></div>
-      <p class="src">Vault contract<br>
+      <p class="src">Historical proof-run vault contract<br>
         <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU" target="_blank" rel="noopener">CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU</a></p>
     </div>
   </div>
+
+
+  <section id="sandbox">
+    <h2>Judge sandbox — try it live</h2>
+    <p>A fresh vault is <b>live, funded with 60 XLM, and non-revoked</b> on testnet
+    (supplier-only, 25 XLM per payment, 60 XLM total, expires 31 Jan 2027;
+    note the 16 Dec 2026 testnet reset may wipe it — it will be re-deployed after reset):
+    <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI" target="_blank" rel="noopener">CCZPD6QB…GCRI</a>.
+    Pick a destination and amount, then simulate an agent payment. This runs the real contract
+    check via Soroban RPC <span class="mono">simulateTransaction</span> — no signing, nothing is
+    submitted, and no funds move. Blocked attempts return the contract's actual error code.</p>
+    <div class="card">
+      <div class="sandbox-form">
+        <div>
+          <label for="sb-preset">Destination preset</label>
+          <select id="sb-preset">
+            <option value="supplier">Approved supplier (allowlisted)</option>
+            <option value="wrong">Wrong address (not allowlisted)</option>
+            <option value="custom">Custom address…</option>
+          </select>
+        </div>
+        <div>
+          <label for="sb-amount">Amount (XLM)</label>
+          <input id="sb-amount" type="number" min="0" step="0.5" value="20">
+        </div>
+        <div class="full">
+          <label for="sb-dest">Destination address</label>
+          <input id="sb-dest" type="text" spellcheck="false"
+                 value="GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z">
+        </div>
+        <div>
+          <label for="sb-invoice">Invoice reference</label>
+          <input id="sb-invoice" type="text" value="INV-SANDBOX-001" maxlength="32">
+        </div>
+        <div style="align-self:end">
+          <button id="sb-run" class="primary" type="button">Simulate agent payment</button>
+        </div>
+      </div>
+      <div class="attempt" id="sb-attempt" style="margin-top:16px">pay(destination, amount, invoice_ref) — press Simulate</div>
+      <div class="verdict neutral" id="sb-verdict" style="margin-top:12px">No simulation yet.
+        <small>Try: supplier + 20 XLM (allowed) · wrong address + 10 XLM (blocked #8) · supplier + 30 XLM (blocked #9).</small></div>
+      <p class="src" id="sb-src">Simulation source: <b>live Soroban RPC</b> against the fresh vault.
+      If RPC is unreachable from your browser, the verdict falls back to an offline policy-state
+      check and says so.</p>
+    </div>
+  </section>
 
   <section>
     <h2>Every step, verifiable</h2>
@@ -178,11 +238,13 @@
     <h2>Why Stellar, why now</h2>
     <div class="grid2">
       <div class="card">
-        <h3>The documented gap</h3>
-        <p>Stellar's agent-spending guidance shows classic patterns (multisig, claimable balances) but notes
-        they provide <b>no destination allow-list and no per-period spend rule</b>. Once funds are claimed,
-        they are the agent's outright. Orbit Allowance is the missing policy layer: one small Soroban
-        contract that makes the budget a network-enforced fact, not a prompt the agent can talk its way around.</p>
+        <h3>Accounts-payable controls for agents</h3>
+        <p>Spend-policy vaults exist in other ecosystems; Stellar's agent-spending guidance shows classic
+        patterns (multisig, claimable balances) but notes they provide <b>no destination allow-list and no
+        per-period spend rule</b>. Once funds are claimed, they are the agent's outright. Orbit Allowance
+        narrows the pattern to a supplier-invoice job: approved supplier, job-sized caps, an invoice
+        reference on every payment, owner revoke/refund, and auditable proof — a network-enforced budget,
+        not a prompt the agent can talk its way around.</p>
       </div>
       <div class="card">
         <h3>2026 Stellar tech, used deliberately</h3>
@@ -191,7 +253,7 @@
           <li><b>Native XLM via Stellar Asset Contract</b> — no bridge, no wrapped token.</li>
           <li><b><span class="mono">Address.require_auth()</span></b> — host verifies the agent authorized this exact call; no secret ever touches the contract.</li>
           <li><b>Contract events</b> tie each payment to its invoice reference — a judge-readable audit trail.</li>
-          <li><b>Storage TTL extension</b> on every mutation — a live policy cannot archive mid-use.</li>
+          <li><b>Storage TTL extension</b> on every mutation, reducing archive risk (an idle policy can still archive eventually).</li>
         </ul>
       </div>
     </div>
@@ -208,7 +270,7 @@
           <li>Not audited, not mainnet, not for real funds.</li>
           <li>One agent, one supplier, one policy per vault (deploy one vault per job).</li>
           <li>Total cap + expiry only; rolling-window reset (60 XLM/day) is roadmap #1.</li>
-          <li>Native XLM tested; other SAC tokens (e.g. USDC) are a parameter, untested — not claimed.</li>
+          <li>Native XLM tested end-to-end; designed to accept any SAC token id (e.g. USDC), untested for other tokens.</li>
         </ul></div>
     </div>
   </section>
@@ -266,7 +328,7 @@ var STEPS = [
            ["Refunded","40 XLM"],
            ["Vault balance","0 XLM"]] },
   { label:"After revoke ✕", title:"Agent tries again after revoke — dead",
-    desc:"Even a small payment now fails: the policy is revoked. Final on-chain state — spent 20 XLM, remaining cap 40 XLM, vault 0, revoked: true — is exactly what the live get_policy check on this page reads back.",
+    desc:"Even a small payment now fails: the policy is revoked. Final recorded state — spent 20 XLM, remaining cap 40 XLM, vault 0, revoked: true. A fresh live vault for your own attempts is in the sandbox below.",
     attempt:'<span class="fn">pay</span>(destination = supplier,\n  amount = <span class="num">1 XLM</span>,\n  invoice_ref = "INV-LATE-001")',
     verdict:["bad","✕ Blocked — Error(Contract, #5) Revoked.","Simulation-rejected; the budget no longer exists."],
     spent:20, vault:0, status:"REVOKED",
@@ -328,7 +390,7 @@ show(isNaN(startStep) ? 0 : startStep-1);
 (function(){
   var RPC="https://soroban-testnet.stellar.org";
   var OWNER="GAZCX75RRQ5IAIUV65AZSBE76D6NSFZB2W4YVDHCMHHZSHTO5XEE3FFM";
-  var CONTRACT="CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU";
+  var CONTRACT="CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI";
   function b32decode(s){
     var alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits=0, val=0, out=[];
     for(var i=0;i<s.length;i++){ val=(val<<5)|alpha.indexOf(s[i]); bits+=5;
@@ -380,8 +442,8 @@ show(isNaN(startStep) ? 0 : startStep-1);
   };
   function xlm(stroops){ return (Number(stroops)/1e7).toString(); }
   function fallback(why){
-    $("live-badge").innerHTML = "Policy state <b>recorded proof (live RPC unreachable here)</b>";
-    $("policy-src").innerHTML = "Source: <b>recorded proof (proof.json)</b> — live get_policy unavailable in this browser ("+why+"). Final state: spent 20 XLM, vault 0, revoked.";
+    $("live-badge").innerHTML = "Live demo vault <b>recorded state (live RPC unreachable here)</b>";
+    $("policy-src").innerHTML = "Replay source: <b>recorded proof (proof.json)</b>. Live get_policy on the fresh vault unavailable in this browser ("+why+"); recorded live-vault state: funded 60 XLM, spent 0, revoked: false, expires 31 Jan 2027.";
   }
   try{
     fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -391,14 +453,126 @@ show(isNaN(startStep) ? 0 : startStep-1);
     .then(function(j){
       if(!j.result || !j.result.results || !j.result.results[0]) throw new Error("RPC error");
       var policy = new Reader(j.result.results[0].xdr).scval();
-      $("live-badge").innerHTML = "Policy state <b>● live from testnet RPC</b>";
-      $("policy-src").innerHTML = "Source: <b>live get_policy() simulation</b> just now — spent "+
+      $("live-badge").innerHTML = "Live demo vault <b>● live from testnet RPC</b>";
+      $("policy-src").innerHTML = "Replay source: <b>recorded proof (proof.json)</b>. Fresh live vault read just now via <b>get_policy() simulation</b> — spent "+
         xlm(policy.spent_total)+" XLM, remaining cap "+xlm(policy.remaining_cap)+
-        " XLM, vault "+xlm(policy.vault_balance)+" XLM, revoked: "+policy.revoked+
-        ". Matches proof.json ✓";
+        " XLM, vault "+xlm(policy.vault_balance)+" XLM, revoked: "+policy.revoked+".";
     })
     .catch(function(e){ fallback(e.message||"network/CORS"); });
   }catch(e){ fallback(e.message||"unsupported"); }
+})();
+
+/* ---------- judge sandbox: live pay simulation vs fresh vault ---------- */
+(function(){
+  var RPC="https://soroban-testnet.stellar.org";
+  var AGENT="GBAVYQRG6FI6JYWDGFASXQ2ASPYNTRF2APZCU3JANHOEVWYTLUX2J5H5";
+  var SUPPLIER="GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z";
+  var WRONG="GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI";
+  var VAULT="CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI";
+  var ERRORS={1:"AlreadyInitialized",2:"NotInitialized",3:"InvalidPolicy",
+    4:"Unauthorized",5:"Revoked",6:"AlreadyRevoked",7:"Expired",
+    8:"WrongDestination",9:"OverPerPaymentCap",10:"OverTotalCap",
+    11:"InvalidAmount",12:"InsufficientBalance"};
+  function b32decode(s){var alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",bits=0,val=0,out=[];
+    for(var i=0;i<s.length;i++){val=(val<<5)|alpha.indexOf(s[i]);bits+=5;
+      if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8;}}
+    return out.slice(1,-2);}
+  function i32(n){return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255];}
+  function xdrStr(s){var b=[];for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i));
+    while(b.length%4)b.push(0);return i32(s.length).concat(b);}
+  function scAddress(addr){
+    if(addr[0]==="C")return i32(18).concat(i32(1),b32decode(addr));
+    return i32(18).concat(i32(0),i32(0),b32decode(addr));}
+  function scI128(v){var out=i32(10),lo=BigInt(v),i;
+    for(i=0;i<8;i++)out.push(0);
+    for(i=7;i>=0;i--)out.push(Number((lo>>BigInt(i*8))&255n));
+    return out;}
+  function scString(s){return i32(14).concat(xdrStr(s));}
+  function payEnvelope(dest,stroops,invoice){
+    var tx=[].concat(i32(2),i32(0),b32decode(AGENT),i32(100),i32(0),i32(0),
+      i32(0),i32(0),i32(1),i32(0),i32(24),i32(0),
+      i32(1),b32decode(VAULT),xdrStr("pay"),i32(3),
+      scAddress(dest),scI128(stroops),scString(invoice),
+      i32(0),i32(0),i32(0));
+    var bin="";tx.forEach(function(b){bin+=String.fromCharCode(b);});
+    return btoa(bin);}
+  var preset=$("sb-preset"),destEl=$("sb-dest"),amtEl=$("sb-amount"),
+      invEl=$("sb-invoice"),runBtn=$("sb-run");
+  var qs=new URLSearchParams(location.search);
+  if(qs.get("sandbox")==="wrong"){preset.value="wrong";destEl.value=WRONG;}
+  if(qs.get("sandbox")==="supplier"){preset.value="supplier";destEl.value=SUPPLIER;}
+  if(qs.get("amount"))amtEl.value=qs.get("amount");
+  if(qs.get("autorun")==="1"){setTimeout(function(){runBtn.onclick();},600);}
+  preset.onchange=function(){
+    if(preset.value==="supplier")destEl.value=SUPPLIER;
+    if(preset.value==="wrong")destEl.value=WRONG;
+    destEl.focus();
+  };
+  function verdict(kind,main,small){
+    var v=$("sb-verdict");v.className="verdict "+kind;
+    v.innerHTML=main+"<small>"+small+"</small>";}
+  function offlineCheck(dest,xlm){
+    /* Policy-state-driven fallback, labeled as such. Mirrors contract check
+       order for the known live policy: allowlist, per-payment cap, total
+       cap (spent 0), balance (60). Not a contract simulation. */
+    if(dest!==SUPPLIER)return [8,"WrongDestination"];
+    if(xlm<=0)return [7,"InvalidAmount"];
+    if(xlm>25)return [9,"OverPerPaymentCap"];
+    if(xlm>60)return [10,"OverTotalCap"];
+    return null;}
+  runBtn.onclick=function(){
+    var dest=destEl.value.trim(), xlm=parseFloat(amtEl.value),
+        invoice=(invEl.value.trim()||"INV-SANDBOX-001").slice(0,32);
+    if(!/^[GC][A-Z2-7]{55}$/.test(dest)){
+      verdict("bad","✕ Invalid destination address.",
+        "Enter a 56-character Stellar address starting with G (account) or C (contract).");
+      return;}
+    if(!(xlm>0)){
+      verdict("bad","✕ Invalid amount.","Enter an amount above 0 XLM.");return;}
+    var stroops=Math.round(xlm*1e7);
+    $("sb-attempt").innerHTML='<span class="fn">pay</span>(destination = '+dest.slice(0,8)+'…'+dest.slice(-4)+
+      ',\n  amount = <span class="num">'+xlm+' XLM</span>,\n  invoice_ref = "'+invoice+'")\n  // simulateTransaction vs live vault '+VAULT.slice(0,8)+'…';
+    runBtn.disabled=true;runBtn.textContent="Simulating…";
+    verdict("neutral","Simulating against live testnet vault…",
+      "Soroban RPC simulateTransaction — no signing, nothing submitted.");
+    fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method:"simulateTransaction",
+        params:{transaction:payEnvelope(dest,stroops,invoice)}})})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      runBtn.disabled=false;runBtn.textContent="Simulate agent payment";
+      var res=j.result||{};
+      if(res.error){
+        var m=/#(\d+)/.exec(res.error), code=m?parseInt(m[1],10):null;
+        verdict("bad","✕ Blocked by the contract — Error(Contract, #"+code+") "+
+          (ERRORS[code]||"")+".",
+          "Live simulation rejected this payment; nothing was signed or submitted, no funds moved. Raw RPC error: "+res.error);
+        $("sb-src").innerHTML="Simulation source: <b>live Soroban RPC</b> against the fresh vault — verdict just now.";
+      }else if(res.results&&res.results[0]){
+        verdict("good","✓ Allowed — simulation succeeded.",
+          "The contract accepted this payment in simulation (auth entry returned for the agent). "+
+          "Nothing was signed or submitted, so the live vault is unchanged for the next judge.");
+        $("sb-src").innerHTML="Simulation source: <b>live Soroban RPC</b> against the fresh vault — verdict just now.";
+      }else{
+        throw new Error("unexpected RPC response");
+      }
+    })
+    .catch(function(e){
+      runBtn.disabled=false;runBtn.textContent="Simulate agent payment";
+      var bad=offlineCheck(dest,xlm);
+      if(bad){
+        verdict("bad","✕ Blocked — Error(Contract, #"+bad[0]+") "+bad[1]+" (offline check).",
+          "Live RPC was unreachable from this browser ("+(e.message||"network/CORS")+
+          "), so this verdict is an offline policy-state check against the recorded live policy — not a contract simulation.");
+      }else{
+        verdict("good","✓ Allowed (offline check).",
+          "Live RPC was unreachable from this browser ("+(e.message||"network/CORS")+
+          "), so this verdict is an offline policy-state check against the recorded live policy — not a contract simulation.");
+      }
+      $("sb-src").innerHTML="Simulation source: <b>offline policy-state check</b> (live RPC unreachable here). "+
+        "Recorded live policy: supplier-only, 25 XLM/payment, 60 XLM total, funded 60 XLM.";
+    });
+  };
 })();
 </script>
 </body>
