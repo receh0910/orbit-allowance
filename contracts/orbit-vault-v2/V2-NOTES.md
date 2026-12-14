@@ -111,7 +111,7 @@ Amounts are integer stroops. `expires_at` values are Unix seconds.
 
 ```bash
 cargo test -p orbit-vault-v2
-# 21 passed; 0 failed
+# 28 passed; 0 failed (21 + 7 negative-control guard-deletion tests)
 ```
 
 Against a real Stellar Asset Contract in the Soroban test host:
