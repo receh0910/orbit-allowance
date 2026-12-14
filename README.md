@@ -33,7 +33,9 @@ outside the vault (keep the agent account near zero — fees only).
 - **v2 (`contracts/orbit-vault-v2/`) — the headline design.** Constructor
   initialization (no `initialize` race), multi-supplier allowlist (up to
   32, owner add/remove), true rolling-window cap, and invoice-bound
-  one-time authorizations. 21/21 unit tests; proven end-to-end in a
+  one-time authorizations. 28/28 unit tests (incl. 7 negative-control
+guard-deletion tests; CI in `.github/workflows/ci.yml`); proven
+end-to-end in a
   **pre-reset testnet rehearsal** on 14 Dec 2026
   ([`V2-PROOF.md`](./contracts/orbit-vault-v2/V2-PROOF.md),
   [`V2-NOTES.md`](./contracts/orbit-vault-v2/V2-NOTES.md)). Stellar
@@ -162,11 +164,11 @@ authorization; we mark it only where the scanned material claims it.
 
 | Project | What it does (per scanned material) | Invoice-bound one-time auth? | Honest comparison |
 |---|---|---|---|
-| **A-Identity** | Mainnet Soroban spend policy: per-day cap, per-payment ceiling, payee allowlist, freeze, session expiry, USDC, proof page | Not claimed | Ahead of us: mainnet + USDC today. We are testnet XLM. Difference: invoice binding + SMB supplier job |
+| **A-Identity** | Mainnet Soroban spend policy: per-day cap, per-payment ceiling, payee allowlist, freeze, session expiry, USDC, proof page | Not claimed | Ahead of us: mainnet today. We are testnet (XLM + USDC proven). Difference: invoice binding + SMB supplier job |
 | **SpendGuard** | Apr 2026 Stellar Hacks entry: daily limit, per-tx cap, approved recipients, emergency pause | Not claimed | Same caps/allowlist shape as our v1; v2's invoice binding is the delta |
 | **Crossmint scoped signers** | Per-token spend limit + reset interval, recipient allowlist, signer expiry in Soroban `__check_auth` | Not claimed | Production signer infrastructure; broader than us. Difference: AP invoice workflow, not signer scoping |
 | **CleverCon** | Agents hackathon winner: bounded session key (cap + payee allowlist + expiry), SDK + MCP, private lane | Not claimed | Ahead of us: won its hackathon, shipped SDK/MCP. We now have an MCP tool too; difference is invoice binding |
-| **Orbit Allowance v2** | Constructor policy, multi-supplier allowlist, rolling-window cap, **one-time invoice-bound authorization**, revoke/refund, MCP `pay_invoice` tool | **Yes — core design** | Testnet only, unaudited, native XLM only so far; owner must approve every invoice (control = friction) |
+| **Orbit Allowance v2** | Constructor policy, multi-supplier allowlist, rolling-window cap, **one-time invoice-bound authorization**, revoke/refund, MCP `pay_invoice` tool | **Yes — core design** | Testnet only, unaudited (XLM + USDC proven); owner must approve every invoice (control = friction) |
 
 ## Agent surface: MCP tool + x402 policy gate
 
@@ -206,8 +208,8 @@ authorization; we mark it only where the scanned material claims it.
   deploy; there is no `initialize` to race.
 - **Native XLM via its Stellar Asset Contract (SAC)** — accounts and
   contracts move the same asset with no bridge or wrapped token.
-  Designed to accept any SAC token id (e.g. USDC); only native XLM has
-  been tested end-to-end.
+  Designed to accept any SAC token id; native XLM and Circle testnet
+  USDC both proven end-to-end (see `USDC-PROOF.md`).
 - **`Address.require_auth()`** — the host verifies the agent authorized
   this exact call and handles replay protection; no secret ever touches
   the contract.
@@ -287,7 +289,7 @@ tests below.
 ## Tests
 
 ```bash
-cargo test -p orbit-vault-v2   # 21 passed; 0 failed
+cargo test -p orbit-vault-v2   # 28 passed; 0 failed (21 + 7 negative-control)
 cargo test -p orbit-vault      # 7 passed; 0 failed
 ```
 
@@ -363,13 +365,13 @@ node tools/mcp-pay-invoice/server.mjs  # MCP stdio server (pay_invoice, get_poli
   (roadmap for high-volume AP).
 - `invoice_id` is only as trustworthy as the owner's off-chain hashing;
   the contract enforces the binding, not the document's truth.
-- Native XLM tested end-to-end; any-SAC design (e.g. USDC) untested.
-  USDC re-proof is a roadmap item — supplier payments in a stablecoin
-  read as product, XLM reads as demo.
+- Native XLM and Circle testnet USDC both proven end-to-end
+  (`USDC-PROOF.md`, pre-reset rehearsal; repeat after 16 Dec reset).
+  Other SAC assets untested.
 - MCP sign+submit path implemented but not exercised against the live
   demo vault; x402/MPP settlement not claimed (policy gate only, see
   `X402-NOTES.md`).
 - One agent, one policy per vault instance; deploy one vault per job.
-- Next: post-reset v2 deploy + proof + video re-cut, USDC SAC proof,
+- Next: post-reset v2 deploy + proof (XLM + USDC) + video re-cut,
   receipts/export, batch invoice approval, MPP session channel under
   vault policy, audit + mainnet pilot with a real small-business user.

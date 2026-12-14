@@ -26,7 +26,7 @@ a Unix timestamp (seconds).
 
 Native XLM SAC on testnet:
 `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
-(designed to accept any SAC token id; only native XLM tested end-to-end).
+(designed to accept any SAC token id; native XLM and Circle testnet USDC both proven end-to-end, see contracts/orbit-vault-v2/USDC-PROOF.md).
 
 ## `pay_invoice()` — agent-side snippet (JS/TS)
 

@@ -98,7 +98,8 @@ pre-reset rehearsal).
 - **Constructor-arg initialization (v2)** — atomic policy, no race.
 - **Native XLM via Stellar Asset Contract (SAC)** — accounts and
   contracts move the same asset, no bridge or wrapped token. Designed
-  to accept any SAC id (e.g. USDC); only native XLM tested end-to-end.
+  to accept any SAC id; native XLM and Circle testnet USDC both proven
+end-to-end (pre-reset rehearsal, `USDC-PROOF.md`).
 - **`Address.require_auth()`** — host verifies the agent authorized
   this exact call and handles replay protection; no secret touches the
   contract.
@@ -119,7 +120,7 @@ Contract
 · WASM 16,977 bytes · constructor policy: 2 suppliers, 25 XLM/payment,
 60 XLM total, 40 XLM per rolling 24h, expires 31 Jan 2027, funded
 60 XLM · full record `contracts/orbit-vault-v2/V2-PROOF.md` · design
-`contracts/orbit-vault-v2/V2-NOTES.md` · unit tests **21/21 pass**
+`contracts/orbit-vault-v2/V2-NOTES.md` · unit tests **28/28 pass** (incl. negative-control guard tests; CI)
 
 | Step | Evidence | Result |
 |---|---|---|
@@ -179,7 +180,8 @@ checks are unit-tested. We label this instead of inventing hashes.
   no batch/standing authorization yet.
 - `invoice_id` trust depends on the owner's off-chain hashing; the
   contract enforces the binding, not the document's truth.
-- Native XLM tested end-to-end; any-SAC design (USDC) untested.
+- Native XLM + Circle testnet USDC proven end-to-end (pre-reset
+  rehearsal; repeat after reset). Other SAC assets untested.
 - MCP sign+submit implemented but not exercised against the live demo
   vault; x402/MPP settlement not claimed (policy gate only).
 - One agent, one policy per vault instance (deploy one vault per job).
@@ -189,7 +191,8 @@ checks are unit-tested. We label this instead of inventing hashes.
 ## Roadmap
 
 1. Post-reset v2 deploy + final proof + fresh live vault + video re-cut.
-2. USDC (SAC) end-to-end proof + receipts/export audit trail per invoice.
+2. Receipts/export audit trail per invoice (USDC SAC proof done
+   pre-reset; repeated post-reset).
 3. Batch invoice approval / standing authorizations with tighter caps.
 4. MPP session channel funded under vault policy; x402 vault-settlement
    scheme if a facilitator accepts it.
@@ -270,12 +273,12 @@ checks are unit-tested. We label this instead of inventing hashes.
 > any further attempt is blocked. Twenty-one of twenty-one v2 unit
 > tests pass against a real Stellar Asset Contract."
 >
-> On screen: revoke/refund tx, vault 0, `cargo test` 21 passed.
+> On screen: revoke/refund tx, vault 0, `cargo test` 28 passed.
 
 ### 2:40–3:00 — Close
 
 > "Orbit Allowance: accounts-payable controls for AI agents, enforced
-> by Stellar. Testnet prototype today; roadmap is USDC, batch
+> by Stellar. Testnet prototype today (XLM + USDC proven); roadmap is batch
 > approvals, and an audited mainnet pilot."
 >
 > On screen: title card; end on the claim line.
