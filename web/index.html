@@ -103,23 +103,26 @@
 
   <div class="orbit"><span class="dot"></span><span>Orbit Allowance · Stellar Hacks: Full Orbit</span></div>
   <h1>Give your AI agent a budget it <span class="hl">physically cannot exceed.</span></h1>
-  <p class="sub">An online-shop owner needs an AI agent to pay a supplier — without handing it the
-  treasury key. Orbit Allowance locks XLM in a Soroban vault with a policy the network enforces:
-  <b>approved supplier only · max 25 XLM per payment · max 60 XLM total · expires</b>.
-  The agent pays inside the policy, or the contract blocks it. "Cannot exceed" means cannot exceed
-  <b>from this vault</b> (unaudited testnet prototype; the cap does not bind funds held elsewhere).
-  Below: a recorded replay of the completed proof run, then a live sandbox you can try yourself.</p>
+  <p class="sub">An online-shop owner needs an AI agent to pay suppliers — without handing it the
+  treasury key. Caps alone are not enough: inside a cap, an agent could still pay an invoice that
+  does not exist, or pay the same one twice. Orbit Allowance v2 locks XLM in a Soroban vault whose
+  policy is set in the contract constructor — <b>supplier allowlist · max per payment · max total ·
+  rolling-window cap · expiry</b> — and the agent can only execute <b>one-time invoices the owner
+  already approved</b>. "Cannot exceed" means cannot exceed <b>from this vault</b> (unaudited
+  testnet prototype; the caps do not bind funds held elsewhere).
+  Below: a recorded replay of the v1 proof run, a live sandbox against the v1 demo vault, then the
+  v2 invoice-bound flow with its pre-reset rehearsal proof.</p>
   <div class="badges">
     <span class="badge">Network <b>Stellar testnet</b></span>
     <span class="badge">Contract <b>Soroban (Rust)</b></span>
     <span class="badge">Asset <b>native XLM via SAC</b></span>
-    <span class="badge">Unit tests <b>7 / 7 pass</b></span>
+    <span class="badge">Unit tests <b>v2 21/21 · v1 7/7 pass</b></span>
     <span class="badge live" id="live-badge">Live demo vault <b>checking live RPC…</b></span>
   </div>
 
   <!-- recorded replay -->
   <section style="margin-top:30px">
-    <h2>Recorded replay — completed proof run</h2>
+    <h2>Recorded replay — completed v1 proof run</h2>
     <p>Six steps recorded from the real 14 Dec 2026 testnet run. That policy ended revoked;
     this is a replay of recorded proof, not live interaction. For live interaction, use the
     judge sandbox further down against a fresh funded vault.</p>
@@ -169,7 +172,7 @@
 
 
   <section id="sandbox">
-    <h2>Judge sandbox — try it live</h2>
+    <h2>Judge sandbox — try the live v1 vault</h2>
     <p>A fresh vault is <b>live, funded with 60 XLM, and non-revoked</b> on testnet
     (supplier-only, 25 XLM per payment, 60 XLM total, expires 31 Jan 2027;
     note the 16 Dec 2026 testnet reset may wipe it — it will be re-deployed after reset):
@@ -213,8 +216,69 @@
     </div>
   </section>
 
+  <section id="v2">
+    <h2>v2 — invoice-bound payments (pre-reset rehearsal)</h2>
+    <p>The headline design. Policy is set <b>atomically in the contract constructor</b> at deploy —
+    no <span class="mono">initialize</span> step to race. The owner then <b>pre-approves each
+    invoice</b>: a one-time authorization bound on-chain to a specific supplier, maximum amount, and
+    expiry. The agent's only power is to execute approved invoices, once each, inside every cap.
+    It cannot invent a payment, redirect one, raise the amount, or replay an invoice it already paid.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>The flow</h3>
+        <ul>
+          <li><b>Deploy</b> with constructor policy: 2 allowlisted suppliers · 25 XLM per payment ·
+          60 XLM total · <b>40 XLM per rolling 24h window</b> · expires 31 Jan 2027. Fund 60 XLM.</li>
+          <li><b>Owner approves</b> <span class="mono">INV-2026-101</span> — supplier + max 20 XLM,
+          bound to the invoice id hash. An id can be approved once ever.</li>
+          <li><b>Agent pays</b> the approved invoice: 20 XLM transfers via the native-XLM SAC and the
+          authorization is consumed — even a partial payment would consume it, so no replayable
+          remainder exists.</li>
+          <li><b>Owner revokes</b> at any time; the remainder refunds in the same call. Removing a
+          supplier also cuts off their pending invoices immediately.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>What the contract blocked</h3>
+        <ul>
+          <li>Replay the same invoice → <span class="mono">Error(Contract, #13)</span>
+          <b>InvoiceAlreadyUsed</b></li>
+          <li>Pay an invoice the owner never approved → <span class="mono">#12</span>
+          <b>InvoiceNotApproved</b></li>
+          <li>Pay 25 XLM with 20 already inside the 24h window (cap 40) → <span class="mono">#11</span>
+          <b>OverWindowCap</b> — a true trailing window: capacity returns gradually as payments age
+          out, not a calendar reset.</li>
+          <li>Pay after revoke → <span class="mono">#3</span> <b>Revoked</b></li>
+        </ul>
+        <p>Blocked attempts were rejected in simulation by the real contract against live testnet
+        state and are labeled as such — no tx hash exists for them.</p>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>v2 rehearsal step</th><th>Evidence</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Deploy with constructor policy</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/22fe48321dd23d5ac450666877d1e1641b815a864ba2d3ba3da7df0f7c5a1f84" target="_blank" rel="noopener">22fe4832…</a> <span class="tag on">on-chain</span></td><td>WASM 16,977 bytes; policy atomic</td></tr>
+        <tr><td>Fund 60 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/26293f59afe92329b34ca55fb457196bdc34224cd4570b8e8a4aa72f5ae5b52a" target="_blank" rel="noopener">26293f59…</a> <span class="tag on">on-chain</span></td><td>Vault balance 60 XLM</td></tr>
+        <tr><td>Owner approves INV-2026-101 (max 20 XLM)</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/e2c082e5616de0e225422685a02f455803a098512ff3d29e31c11cf876aeadcb" target="_blank" rel="noopener">e2c082e5…</a> <span class="tag on">on-chain</span></td><td>One-time authorization bound</td></tr>
+        <tr><td>Agent pays INV-2026-101, 20 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/ad986656ebccbcbfeeb50d2cc82f56b949670a4b1ad90679da3d8146c89ef93f" target="_blank" rel="noopener">ad986656…</a> <span class="tag on">on-chain</span></td><td>Paid; authorization consumed</td></tr>
+        <tr><td>Agent replays INV-2026-101</td><td><span class="mono">Error(Contract, #13)</span> <span class="tag sim">simulation-rejected</span></td><td>InvoiceAlreadyUsed</td></tr>
+        <tr><td>Agent pays unapproved invoice</td><td><span class="mono">Error(Contract, #12)</span> <span class="tag sim">simulation-rejected</span></td><td>InvoiceNotApproved</td></tr>
+        <tr><td>Agent pays 25 XLM (window cap 40, 20 used)</td><td><span class="mono">Error(Contract, #11)</span> <span class="tag sim">simulation-rejected</span></td><td>OverWindowCap</td></tr>
+        <tr><td>Owner revoke + refund</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/d8c55223a6010b8536e0b6d8d5e80c54498af856ff06e9ad3c19116c0c7f5e91" target="_blank" rel="noopener">d8c55223…</a> <span class="tag on">on-chain</span></td><td>Vault 0 after refund</td></tr>
+        <tr><td>Agent pays after revoke</td><td><span class="mono">Error(Contract, #3)</span> <span class="tag sim">simulation-rejected</span></td><td>Revoked — policy is dead</td></tr>
+      </tbody>
+    </table>
+    <p class="src"><b>Pre-reset rehearsal, labeled honestly:</b> Stellar testnet resets 16 Dec 2026,
+    so this v2 contract
+    (<a class="mono" href="https://lab.stellar.org/r/testnet/contract/CCNBYKZHWWELMUSRW4A4BWPXA44LBTTTBX5PNNTZVPKUGMRMQQFDS6GK" target="_blank" rel="noopener">CCNBYKZH…S6GK</a>)
+    and its tx links are expected to vanish. Final v2 deploy + proof run happens after the reset,
+    before submission. Unit tests: <b>21/21 pass</b> against a real SAC in the Soroban test host.
+    Agent frameworks call this through the MCP <span class="mono">pay_invoice</span> tool in the
+    repo (simulation-first, structured policy refusals).</p>
+  </section>
+
   <section>
-    <h2>Every step, verifiable</h2>
+    <h2>Every v1 step, verifiable</h2>
     <p>Allowed payments and the refund are ordinary testnet transactions — click through to the explorer.
     Blocked attempts were <b>rejected in simulation</b> by the real contract code against live testnet state
     (the Stellar CLI refuses to submit a transaction that will fail, so no tx hash exists for them — we label
@@ -239,12 +303,15 @@
     <div class="grid2">
       <div class="card">
         <h3>Accounts-payable controls for agents</h3>
-        <p>Spend-policy vaults exist in other ecosystems; Stellar's agent-spending guidance shows classic
-        patterns (multisig, claimable balances) but notes they provide <b>no destination allow-list and no
-        per-period spend rule</b>. Once funds are claimed, they are the agent's outright. Orbit Allowance
-        narrows the pattern to a supplier-invoice job: approved supplier, job-sized caps, an invoice
-        reference on every payment, owner revoke/refund, and auditable proof — a network-enforced budget,
-        not a prompt the agent can talk its way around.</p>
+        <p>Capped, allowlisted agent spend vaults already exist in the Stellar ecosystem — we do not
+        claim to invent the allowance vault. But caps alone still let the agent <b>choose what to
+        pay</b>: inside the cap it could pay for an invoice that does not exist, or pay the same one
+        twice. Orbit Allowance v2 adds the accounts-payable control: <b>one-time, owner-approved
+        invoice authorizations</b>, a multi-supplier allowlist, a true rolling-window cap, and
+        constructor-set policy — a network-enforced budget, not a prompt the agent can talk its way
+        around. Agent frameworks call it through an MCP <span class="mono">pay_invoice</span> tool;
+        an x402 challenge check maps real payment challenges onto the same policy (settlement via
+        vault is not claimed — see <span class="mono">X402-NOTES.md</span> in the repo).</p>
       </div>
       <div class="card">
         <h3>2026 Stellar tech, used deliberately</h3>
@@ -263,14 +330,17 @@
     <h2>Honest limitations</h2>
     <div class="grid2">
       <div class="card"><h3>What it is</h3>
-        <p>A testnet prototype proving bounded agent authority end-to-end at $0: deploy, fund, allowed pay,
-        three blocked attempts, revoke/refund, 7/7 unit tests against a real SAC in the Soroban test host.</p></div>
+        <p>A testnet prototype proving bounded agent authority end-to-end at $0: v2 constructor policy,
+        invoice approval, allowed pay, replay/unapproved/window-cap blocks, revoke/refund, 21/21 v2 +
+        7/7 v1 unit tests against a real SAC in the Soroban test host, a live v1 sandbox, and an MCP
+        tool agent frameworks can call.</p></div>
       <div class="card"><h3>What it is not</h3>
         <ul>
           <li>Not audited, not mainnet, not for real funds.</li>
-          <li>One agent, one supplier, one policy per vault (deploy one vault per job).</li>
-          <li>Total cap + expiry only; rolling-window reset (60 XLM/day) is roadmap #1.</li>
+          <li>v2 proof above is a pre-reset rehearsal; final deploy + proof after the 16 Dec testnet reset.</li>
+          <li>The owner must approve every invoice — the control is also the friction; no batch approval yet.</li>
           <li>Native XLM tested end-to-end; designed to accept any SAC token id (e.g. USDC), untested for other tokens.</li>
+          <li>No x402/MPP settlement claim: policy gate only, for the reasons documented in the repo.</li>
         </ul></div>
     </div>
   </section>
