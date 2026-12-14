@@ -1,0 +1,1 @@
+{"bin":{"orbit-pay-invoice-mcp":"./server.mjs"},"description":"MCP server exposing pay_invoice for the Orbit Allowance Soroban vault. Simulation-first, zero dependencies.","engines":{"node":">=18"},"license":"MIT","name":"orbit-allowance-mcp-pay-invoice","scripts":{"start":"node server.mjs"},"type":"module","version":"0.1.0"}

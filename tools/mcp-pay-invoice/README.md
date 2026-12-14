@@ -1,0 +1,114 @@
+# Orbit Allowance MCP server — `pay_invoice`
+
+An MCP (Model Context Protocol) server that lets an AI agent pay supplier
+invoices from an [Orbit Allowance](../../README.md) vault — inside the
+owner-set policy (allowlisted destination, per-payment cap, total cap,
+expiry), never with the treasury key.
+
+**Simulation-first by default.** Every `pay_invoice` call first runs the real
+contract checks via Soroban RPC `simulateTransaction`. Nothing is signed or
+submitted, no funds move, and a policy block returns a structured refusal
+(`{allowed: false, code: 8, reason: "WrongDestination", ...}`) the agent
+framework can treat as final. Real submission requires the operator to opt
+in explicitly (see below).
+
+Zero dependencies: manual JSON-RPC 2.0 over stdio (the MCP stdio transport),
+Node >= 18 built-ins only, hand-built XDR. No install step. (The official
+`@modelcontextprotocol/sdk` is free; manual transport was chosen so the tool
+runs anywhere Node runs, including judge/agent sandboxes.)
+
+> Testnet prototype, not audited. Do not use with real funds.
+
+## Run
+
+```bash
+node tools/mcp-pay-invoice/server.mjs
+```
+
+Defaults point at the live testnet demo vault from `proof.json`
+(`live_policy`). Note: Stellar testnet resets 16 Dec 2026 — after the reset,
+re-deploy the vault and set `ORBIT_VAULT` to the new contract id.
+
+Example MCP client config (Claude Code / any stdio MCP client):
+
+```json
+{
+  "mcpServers": {
+    "orbit-allowance": {
+      "command": "node",
+      "args": ["/path/to/orbit-allowance/tools/mcp-pay-invoice/server.mjs"],
+      "env": { "ORBIT_VAULT": "CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI" }
+    }
+  }
+}
+```
+
+## Tools
+
+### `pay_invoice`
+
+| Argument | Type | Notes |
+|---|---|---|
+| `destination` | string | Supplier Stellar address (`G...`/`C...`) |
+| `amount_xlm` | number | Amount in XLM, e.g. `20` |
+| `amount_stroops` | string | Exact amount in stroops; overrides `amount_xlm` |
+| `invoice_ref` | string | Recorded in the payment event, e.g. `INV-2026-001` |
+| `submit` | boolean | Request real submission after a passing simulation (see opt-in) |
+
+Allowed (simulation) result:
+
+```json
+{ "allowed": true, "reason": "Allowed", "mode": "simulation-only",
+  "amountXlm": 20, "authEntries": 1, "submitEnabled": false }
+```
+
+Blocked result:
+
+```json
+{ "allowed": false, "code": 8, "reason": "WrongDestination",
+  "meaning": "destination is not the allowlisted supplier; do not retry other destinations",
+  "guidance": "Policy refusal is final: do not retry with a tweaked destination/amount; escalate to the owner." }
+```
+
+### `get_policy`
+
+Returns the live policy: owner, agent, allowlisted destination, caps,
+spent, remaining cap, vault balance, expiry, revoked flag. Check
+`remaining_cap` / `vault_balance` before planning payments.
+
+## Enabling real submission (operator opt-in)
+
+Submission is off unless **both** are set in the server environment:
+
+```bash
+ORBIT_ALLOW_SUBMIT=1 AGENT_SECRET=S... node tools/mcp-pay-invoice/server.mjs
+```
+
+- `AGENT_SECRET` is the **agent's** secret key only — never the owner's.
+  It is read from the environment at call time, never logged, and the server
+  refuses to sign if it does not belong to the configured agent account.
+- A call must still pass simulation first, and must pass `submit: true`.
+- Keep the agent account balance near zero (fees only); the vault cap binds
+  only funds locked in the vault.
+- The signing path is implemented dependency-free (auth-entry + envelope
+  signing with Node's Ed25519) but was **not** exercised against the live
+  demo vault — that would spend its funds. Test it on your own throwaway
+  vault before relying on it.
+
+## Configuration
+
+| Env | Default |
+|---|---|
+| `ORBIT_VAULT` | live demo vault from `proof.json` |
+| `ORBIT_AGENT` | demo agent account |
+| `ORBIT_RPC_URL` | `https://soroban-testnet.stellar.org` |
+| `ORBIT_NETWORK_PASSPHRASE` | `Test SDF Network ; September 2015` |
+| `ORBIT_ALLOW_SUBMIT` | unset (simulation-only) |
+| `AGENT_SECRET` | unset |
+
+## Try it without an MCP client
+
+```bash
+node examples/agent-pays-invoice.mjs   # allowed + two blocked simulations
+node examples/x402-challenge-check.mjs # read-only x402 challenge vs policy
+```
