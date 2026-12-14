@@ -116,7 +116,7 @@
     <span class="badge">Network <b>Stellar testnet</b></span>
     <span class="badge">Contract <b>Soroban (Rust)</b></span>
     <span class="badge">Asset <b>native XLM via SAC</b></span>
-    <span class="badge">Unit tests <b>v2 21/21 · v1 7/7 pass</b></span>
+    <span class="badge">Unit tests <b>v2 28/28 · v1 7/7 pass</b></span>
     <span class="badge live" id="live-badge">Live demo vault <b>checking live RPC…</b></span>
   </div>
 
@@ -272,7 +272,7 @@
     so this v2 contract
     (<a class="mono" href="https://lab.stellar.org/r/testnet/contract/CCNBYKZHWWELMUSRW4A4BWPXA44LBTTTBX5PNNTZVPKUGMRMQQFDS6GK" target="_blank" rel="noopener">CCNBYKZH…S6GK</a>)
     and its tx links are expected to vanish. Final v2 deploy + proof run happens after the reset,
-    before submission. Unit tests: <b>21/21 pass</b> against a real SAC in the Soroban test host.
+    before submission. Unit tests: <b>28/28 pass</b> (incl. negative-control guard tests) against a real SAC in the Soroban test host.
     Agent frameworks call this through the MCP <span class="mono">pay_invoice</span> tool in the
     repo (simulation-first, structured policy refusals).</p>
   </section>
@@ -331,7 +331,7 @@
     <div class="grid2">
       <div class="card"><h3>What it is</h3>
         <p>A testnet prototype proving bounded agent authority end-to-end at $0: v2 constructor policy,
-        invoice approval, allowed pay, replay/unapproved/window-cap blocks, revoke/refund, 21/21 v2 +
+        invoice approval, allowed pay, replay/unapproved/window-cap blocks, revoke/refund, 28/28 v2 +
         7/7 v1 unit tests against a real SAC in the Soroban test host, a live v1 sandbox, and an MCP
         tool agent frameworks can call.</p></div>
       <div class="card"><h3>What it is not</h3>
