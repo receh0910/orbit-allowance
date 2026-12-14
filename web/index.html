@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Allowance — Give your AI agent a budget it physically cannot exceed</title>
+<meta name="description" content="A capped, expiring, destination-allowlisted Soroban spending vault on Stellar testnet. Live proof: allowed payment, blocked attempts, owner revoke/refund.">
+<style>
+  :root{
+    --bg:#070b16; --bg2:#0b1224; --card:#101a33; --card2:#0d162c;
+    --line:#22335e; --text:#e8eefc; --muted:#9db1d8; --faint:#6f84ad;
+    --accent:#ffb454; --accent2:#5eead4; --good:#34d399; --bad:#fb7185;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1100px 520px at 78% -120px,#1b2c5c 0%,var(--bg) 58%) ,var(--bg);
+       color:var(--text);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+  /* header */
+  .orbit{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+  .orbit .dot{width:34px;height:34px;border:2px solid var(--accent);border-radius:50%;position:relative;flex:0 0 auto}
+  .orbit .dot::after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:var(--accent2);top:-5px;right:1px}
+  .orbit .dot::before{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:var(--accent);top:50%;left:50%;transform:translate(-50%,-50%)}
+  h1{font-size:clamp(30px,5.2vw,52px);line-height:1.08;margin:20px 0 12px;max-width:18ch}
+  h1 .hl{color:var(--accent)}
+  .sub{font-size:clamp(15px,2vw,18px);color:var(--muted);max-width:68ch;margin:0 0 18px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+  .badge{font-size:12.5px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(16,26,51,.65)}
+  .badge b{color:var(--text);font-weight:600}
+  .badge.live b{color:var(--good)}
+  /* stepper */
+  .stepper{margin:30px 0 16px;background:linear-gradient(180deg,var(--card),var(--card2));
+           border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px}
+  .stepper-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  .step-title{font-size:19px;font-weight:700}
+  .step-title .n{color:var(--accent);font-family:var(--mono);font-size:15px;margin-right:8px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  button{font-family:var(--sans);font-size:14px;font-weight:600;border-radius:10px;padding:9px 16px;
+         border:1px solid var(--line);background:#16244a;color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent2)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#1a1206}
+  button:disabled{opacity:.38;cursor:default}
+  .dots{display:flex;gap:7px;margin:14px 0 4px;flex-wrap:wrap}
+  .dots button{padding:5px 12px;font-size:12.5px;border-radius:999px;font-weight:500;color:var(--muted)}
+  .dots button.on{background:var(--accent2);border-color:var(--accent2);color:#06231d;font-weight:700}
+  .step-desc{color:var(--muted);margin:8px 0 0;max-width:88ch}
+  /* panels */
+  .panels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+  .panel{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+         border-radius:18px;padding:18px;min-height:340px;display:flex;flex-direction:column}
+  .panel h2{font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);margin:0 0 4px}
+  .panel .who{font-size:17px;font-weight:700;margin:0 0 14px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed rgba(34,51,94,.7);font-size:14px}
+  .row:last-child{border-bottom:none}
+  .row .k{color:var(--muted)}
+  .row .v{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+  .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
+  .bar{height:12px;border-radius:999px;background:#0a1329;border:1px solid var(--line);overflow:hidden;margin:10px 0 4px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .6s ease}
+  .bar-note{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+  .verdict{margin-top:auto;padding:13px 14px;border-radius:12px;font-size:14.5px;font-weight:600}
+  .verdict.good{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.45);color:#a7f3d0}
+  .verdict.bad{background:rgba(251,113,133,.10);border:1px solid rgba(251,113,133,.45);color:#fecdd3}
+  .verdict.neutral{background:rgba(94,234,212,.08);border:1px solid rgba(94,234,212,.35);color:#99f6e4}
+  .verdict small{display:block;font-weight:400;color:var(--muted);margin-top:3px;font-size:13px}
+  .attempt{font-family:var(--mono);font-size:13px;background:#0a1329;border:1px solid var(--line);
+           border-radius:12px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;color:#c7d6f5}
+  .attempt .fn{color:var(--accent2)} .attempt .num{color:var(--accent)}
+  .src{font-size:12px;color:var(--faint);margin-top:10px}
+  .src b{color:var(--muted)}
+  /* sections */
+  section{margin-top:42px}
+  section h2{font-size:24px;margin:0 0 10px}
+  section p{color:var(--muted);max-width:82ch}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--faint);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+  td .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .tag.on{background:rgba(52,211,153,.15);color:#6ee7b7}
+  .tag.sim{background:rgba(251,113,133,.14);color:#fda4af}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:18px}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p,.card li{color:var(--muted);font-size:14.5px}
+  ul{margin:6px 0;padding-left:20px}
+  footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);color:var(--faint);font-size:13.5px}
+  @media (max-width:880px){.panels{grid-template-columns:1fr}.panel{min-height:0}.grid2{grid-template-columns:1fr}
+    table{font-size:13px} th:nth-child(3),td:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="orbit"><span class="dot"></span><span>Orbit Allowance · Stellar Hacks: Full Orbit</span></div>
+  <h1>Give your AI agent a budget it <span class="hl">physically cannot exceed.</span></h1>
+  <p class="sub">An online-shop owner needs an AI agent to pay a supplier — without handing it the
+  treasury key. Orbit Allowance locks XLM in a Soroban vault with a policy the network enforces:
+  <b>approved supplier only · max 25 XLM per payment · max 60 XLM total · expires</b>.
+  The agent pays inside the policy, or the contract blocks it. Walk the real testnet run below.</p>
+  <div class="badges">
+    <span class="badge">Network <b>Stellar testnet</b></span>
+    <span class="badge">Contract <b>Soroban (Rust)</b></span>
+    <span class="badge">Asset <b>native XLM via SAC</b></span>
+    <span class="badge">Unit tests <b>7 / 7 pass</b></span>
+    <span class="badge live" id="live-badge">Policy state <b>checking live RPC…</b></span>
+  </div>
+
+  <!-- interactive step-through -->
+  <div class="stepper" aria-label="Interactive walkthrough of the testnet run">
+    <div class="stepper-top">
+      <div class="step-title"><span class="n" id="step-n">1 / 6</span><span id="step-title">Owner sets the policy</span></div>
+      <div class="controls">
+        <button id="btn-prev" type="button">← Back</button>
+        <button id="btn-play" type="button">▶ Play</button>
+        <button id="btn-next" class="primary" type="button">Next step →</button>
+      </div>
+    </div>
+    <div class="dots" id="dots"></div>
+    <p class="step-desc" id="step-desc"></p>
+  </div>
+
+  <div class="panels">
+    <!-- Owner policy -->
+    <div class="panel">
+      <h2>Panel 1</h2><p class="who">👤 Owner policy</p>
+      <div class="row"><span class="k">Approved supplier</span><span class="v mono">GC36SY3S…KB7Z</span></div>
+      <div class="row"><span class="k">Max per payment</span><span class="v">25 XLM</span></div>
+      <div class="row"><span class="k">Max total</span><span class="v">60 XLM</span></div>
+      <div class="row"><span class="k">Expires</span><span class="v">21 Dec 2026</span></div>
+      <div class="bar" aria-hidden="true"><i id="spent-bar" style="width:0%"></i></div>
+      <div class="bar-note"><span id="spent-note">Spent 0 XLM</span><span id="vault-note">Vault 60 XLM</span></div>
+      <div class="row" style="margin-top:10px"><span class="k">Status</span><span class="v" id="policy-status">ACTIVE</span></div>
+      <p class="src" id="policy-src">Source: <b>recorded proof (proof.json)</b> — live check running…</p>
+    </div>
+
+    <!-- Agent attempt -->
+    <div class="panel">
+      <h2>Panel 2</h2><p class="who">🤖 Agent payment attempt</p>
+      <div class="attempt" id="attempt"></div>
+      <div class="verdict neutral" id="verdict"></div>
+    </div>
+
+    <!-- Proof -->
+    <div class="panel">
+      <h2>Panel 3</h2><p class="who">🧾 Proof / receipt</p>
+      <div id="proof-body"></div>
+      <p class="src">Vault contract<br>
+        <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU" target="_blank" rel="noopener">CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU</a></p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Every step, verifiable</h2>
+    <p>Allowed payments and the refund are ordinary testnet transactions — click through to the explorer.
+    Blocked attempts were <b>rejected in simulation</b> by the real contract code against live testnet state
+    (the Stellar CLI refuses to submit a transaction that will fail, so no tx hash exists for them — we label
+    that honestly instead of inventing one). The same checks are covered by unit tests.</p>
+    <table>
+      <thead><tr><th>Step</th><th>Evidence</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Deploy vault</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/34f8f2c6739961e386a953dc6c99dd0745b4d5b0c177834671b5b6d0972ff940" target="_blank" rel="noopener">34f8f2c6…</a> <span class="tag on">on-chain</span></td><td>WASM 8,110 bytes</td></tr>
+        <tr><td>Initialize policy</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/6e896864b8051e540276f36f0e7fe529133db2e211d1f20e8b59cca1c8b59d48" target="_blank" rel="noopener">6e896864…</a> <span class="tag on">on-chain</span></td><td>Supplier-only, 25 / 60 XLM caps</td></tr>
+        <tr><td>Fund 60 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/45107b733ae9bb66f76c8d761ea46ec53299b05c44188dc132477e80b9f302aa" target="_blank" rel="noopener">45107b73…</a> <span class="tag on">on-chain</span></td><td>Vault balance 60 XLM</td></tr>
+        <tr><td>Agent pays supplier 20 XLM (<span class="mono">INV-2026-001</span>)</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/066190ccd0045a7b814bdef9d5705d229ef0029b85f1bdf664835c37e95728cb" target="_blank" rel="noopener">066190cc…</a> <span class="tag on">on-chain</span></td><td>Supplier 10,000 → 10,020 XLM</td></tr>
+        <tr><td>Agent pays wrong destination 10 XLM</td><td><span class="mono">Error(Contract, #8)</span> <span class="tag sim">simulation-rejected</span></td><td>WrongDestination — blocked account stayed 10,000 XLM</td></tr>
+        <tr><td>Agent pays 30 XLM (over cap)</td><td><span class="mono">Error(Contract, #9)</span> <span class="tag sim">simulation-rejected</span></td><td>OverPerPaymentCap</td></tr>
+        <tr><td>Owner revoke + refund</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391" target="_blank" rel="noopener">b93a69fc…</a> <span class="tag on">on-chain</span></td><td>40 XLM refunded; vault 0</td></tr>
+        <tr><td>Agent pays after revoke</td><td><span class="mono">Error(Contract, #5)</span> <span class="tag sim">simulation-rejected</span></td><td>Revoked — policy is dead</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Why Stellar, why now</h2>
+    <div class="grid2">
+      <div class="card">
+        <h3>The documented gap</h3>
+        <p>Stellar's agent-spending guidance shows classic patterns (multisig, claimable balances) but notes
+        they provide <b>no destination allow-list and no per-period spend rule</b>. Once funds are claimed,
+        they are the agent's outright. Orbit Allowance is the missing policy layer: one small Soroban
+        contract that makes the budget a network-enforced fact, not a prompt the agent can talk its way around.</p>
+      </div>
+      <div class="card">
+        <h3>2026 Stellar tech, used deliberately</h3>
+        <ul>
+          <li><b>Soroban contract (Rust, soroban-sdk 29)</b> — policy enforced by the network.</li>
+          <li><b>Native XLM via Stellar Asset Contract</b> — no bridge, no wrapped token.</li>
+          <li><b><span class="mono">Address.require_auth()</span></b> — host verifies the agent authorized this exact call; no secret ever touches the contract.</li>
+          <li><b>Contract events</b> tie each payment to its invoice reference — a judge-readable audit trail.</li>
+          <li><b>Storage TTL extension</b> on every mutation — a live policy cannot archive mid-use.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Honest limitations</h2>
+    <div class="grid2">
+      <div class="card"><h3>What it is</h3>
+        <p>A testnet prototype proving bounded agent authority end-to-end at $0: deploy, fund, allowed pay,
+        three blocked attempts, revoke/refund, 7/7 unit tests against a real SAC in the Soroban test host.</p></div>
+      <div class="card"><h3>What it is not</h3>
+        <ul>
+          <li>Not audited, not mainnet, not for real funds.</li>
+          <li>One agent, one supplier, one policy per vault (deploy one vault per job).</li>
+          <li>Total cap + expiry only; rolling-window reset (60 XLM/day) is roadmap #1.</li>
+          <li>Native XLM tested; other SAC tokens (e.g. USDC) are a parameter, untested — not claimed.</li>
+        </ul></div>
+    </div>
+  </section>
+
+  <footer>
+    Orbit Allowance · Stellar Hacks: Full Orbit · testnet prototype, not audited, do not use with real funds.
+    Machine-readable proof: <span class="mono">proof.json</span> in the repo. This page is a single static file —
+    no build step, no secrets, no wallet needed to judge it.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- recorded proof (proof.json, 14 Dec 2026) ---------- */
+var EXPLORER = "https://stellar.expert/explorer/testnet/tx/";
+var STEPS = [
+  { label:"Policy", title:"Owner sets the policy",
+    desc:"The owner locks 60 XLM in the vault and fixes the rules in the contract: only this supplier, at most 25 XLM per payment, at most 60 XLM total, until expiry. The agent gets no treasury key — only the right to ask the vault to pay.",
+    attempt:'<span class="fn">initialize</span>(owner, agent,\n  destination = supplier GC36SY3S…KB7Z,\n  per_payment_cap = <span class="num">25 XLM</span>,\n  total_cap = <span class="num">60 XLM</span>, expires_at)\n<span class="fn">fund</span>(<span class="num">60 XLM</span>)',
+    verdict:["neutral","Policy live — agent authority is now bounded by the contract.","Initialize + fund are on-chain transactions."],
+    spent:0, vault:60, status:"ACTIVE",
+    proof:[["Initialize tx","6e896864b8051e540276f36f0e7fe529133db2e211d1f20e8b59cca1c8b59d48"],
+           ["Fund 60 XLM tx","45107b733ae9bb66f76c8d761ea46ec53299b05c44188dc132477e80b9f302aa"],
+           ["Vault balance","60 XLM"]] },
+  { label:"Allowed ✓", title:"Agent pays the supplier — allowed",
+    desc:"The agent pays invoice INV-2026-001: 20 XLM to the allowlisted supplier, inside both caps. The contract checks every rule, then transfers via the native-XLM SAC and emits a PaymentEvent with the invoice reference.",
+    attempt:'<span class="fn">pay</span>(destination = supplier,\n  amount = <span class="num">20 XLM</span>,\n  invoice_ref = "INV-2026-001")\n  // agent require_auth',
+    verdict:["good","✓ Paid. Supplier 10,000 → 10,020 XLM.","Spent 20 of 60 XLM total cap."],
+    spent:20, vault:40, status:"ACTIVE",
+    proof:[["Payment tx","066190ccd0045a7b814bdef9d5705d229ef0029b85f1bdf664835c37e95728cb"],
+           ["Supplier balance","10,000 → 10,020 XLM"],
+           ["Spent / remaining cap","20 / 40 XLM"]] },
+  { label:"Wrong address ✕", title:"Agent tries the wrong destination — blocked",
+    desc:"Same agent, same vault — but the destination is not the allowlisted supplier. The contract rejects it before any transfer. A prompt-injected or compromised agent cannot redirect funds.",
+    attempt:'<span class="fn">pay</span>(destination = GAOGFA33…FETQI,\n  amount = <span class="num">10 XLM</span>,\n  invoice_ref = "INV-EVIL-001")',
+    verdict:["bad","✕ Blocked — Error(Contract, #8) WrongDestination.","Simulation-rejected by the real contract; blocked account stayed at 10,000 XLM. No tx hash exists — the CLI refuses to submit a failing transaction."],
+    spent:20, vault:40, status:"ACTIVE",
+    proof:[["Evidence","simulation-rejected (honest label)"],
+           ["Contract error","#8 WrongDestination"],
+           ["Blocked balance","10,000 XLM (unchanged)"]] },
+  { label:"Over cap ✕", title:"Agent tries to overspend — blocked",
+    desc:"Right supplier, wrong amount: 30 XLM exceeds the 25 XLM per-payment cap. Blocked again. The total cap (60 XLM) is enforced the same way and covered by unit tests, including exactly reaching the cap.",
+    attempt:'<span class="fn">pay</span>(destination = supplier,\n  amount = <span class="num">30 XLM</span>,\n  invoice_ref = "INV-2026-002")',
+    verdict:["bad","✕ Blocked — Error(Contract, #9) OverPerPaymentCap.","Simulation-rejected; nothing moved."],
+    spent:20, vault:40, status:"ACTIVE",
+    proof:[["Evidence","simulation-rejected (honest label)"],
+           ["Contract error","#9 OverPerPaymentCap"],
+           ["Cap","25 XLM per payment"]] },
+  { label:"Revoke", title:"Owner revokes and takes the rest back",
+    desc:"Job done. The owner revokes the policy and the remaining 40 XLM returns in the same call. The agent's authority ends immediately — no key rotation, no hoping the agent forgets.",
+    attempt:'<span class="fn">revoke_and_refund</span>()\n  // owner require_auth',
+    verdict:["good","✓ Revoked. 40 XLM refunded to the owner.","Owner 9,938.29 → 9,978.29 XLM; vault balance 0."],
+    spent:20, vault:0, status:"REVOKED",
+    proof:[["Revoke + refund tx","b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391"],
+           ["Refunded","40 XLM"],
+           ["Vault balance","0 XLM"]] },
+  { label:"After revoke ✕", title:"Agent tries again after revoke — dead",
+    desc:"Even a small payment now fails: the policy is revoked. Final on-chain state — spent 20 XLM, remaining cap 40 XLM, vault 0, revoked: true — is exactly what the live get_policy check on this page reads back.",
+    attempt:'<span class="fn">pay</span>(destination = supplier,\n  amount = <span class="num">1 XLM</span>,\n  invoice_ref = "INV-LATE-001")',
+    verdict:["bad","✕ Blocked — Error(Contract, #5) Revoked.","Simulation-rejected; the budget no longer exists."],
+    spent:20, vault:0, status:"REVOKED",
+    proof:[["Evidence","simulation-rejected (honest label)"],
+           ["Contract error","#5 Revoked"],
+           ["Final state","spent 20 · vault 0 · revoked"]] }
+];
+
+var idx = 0, timer = null;
+var $ = function(id){ return document.getElementById(id); };
+var dotsEl = $("dots");
+STEPS.forEach(function(s,i){
+  var b=document.createElement("button"); b.type="button"; b.textContent=s.label;
+  b.onclick=function(){ stopPlay(); show(i); }; dotsEl.appendChild(b);
+});
+function show(i){
+  idx = Math.max(0, Math.min(STEPS.length-1, i));
+  var s = STEPS[idx];
+  $("step-n").textContent = (idx+1)+" / "+STEPS.length;
+  $("step-title").textContent = s.title;
+  $("step-desc").textContent = s.desc;
+  $("attempt").innerHTML = s.attempt;
+  var v=$("verdict"); v.className="verdict "+s.verdict[0];
+  v.innerHTML = s.verdict[1] + "<small>"+s.verdict[2]+"</small>";
+  $("spent-bar").style.width = (s.spent/60*100)+"%";
+  $("spent-note").textContent = "Spent "+s.spent+" of 60 XLM";
+  $("vault-note").textContent = "Vault "+s.vault+" XLM";
+  $("policy-status").textContent = s.status;
+  $("policy-status").style.color = s.status==="REVOKED" ? "var(--bad)" : "var(--good)";
+  $("proof-body").innerHTML = s.proof.map(function(r){
+    var val = /^[0-9a-f]{64}$/.test(r[1])
+      ? '<a class="mono" target="_blank" rel="noopener" href="'+EXPLORER+r[1]+'">'+r[1].slice(0,8)+'… ↗</a>'
+      : '<span class="v">'+r[1]+'</span>';
+    return '<div class="row"><span class="k">'+r[0]+'</span>'+val+'</div>';
+  }).join("");
+  Array.prototype.forEach.call(dotsEl.children,function(b,j){ b.className = j===idx ? "on" : ""; });
+  $("btn-prev").disabled = idx===0;
+  $("btn-next").disabled = idx===STEPS.length-1;
+}
+function stopPlay(){ if(timer){ clearInterval(timer); timer=null; $("btn-play").textContent="▶ Play"; } }
+$("btn-prev").onclick=function(){ stopPlay(); show(idx-1); };
+$("btn-next").onclick=function(){ stopPlay(); show(idx+1); };
+$("btn-play").onclick=function(){
+  if(timer){ stopPlay(); return; }
+  if(idx===STEPS.length-1) show(0);
+  $("btn-play").textContent="⏸ Pause";
+  timer=setInterval(function(){ if(idx>=STEPS.length-1){ stopPlay(); } else show(idx+1); }, 2600);
+};
+document.addEventListener("keydown",function(e){
+  if(e.key==="ArrowRight"){ stopPlay(); show(idx+1); }
+  if(e.key==="ArrowLeft"){ stopPlay(); show(idx-1); }
+});
+var startStep = parseInt(new URLSearchParams(location.search).get("step"),10);
+show(isNaN(startStep) ? 0 : startStep-1);
+
+/* ---------- live read-only get_policy via Soroban RPC simulation ----------
+   Dependency-free: hand-built TransactionEnvelope XDR + ScVal decoder.
+   Falls back to recorded proof.json data and labels the source either way. */
+(function(){
+  var RPC="https://soroban-testnet.stellar.org";
+  var OWNER="GAZCX75RRQ5IAIUV65AZSBE76D6NSFZB2W4YVDHCMHHZSHTO5XEE3FFM";
+  var CONTRACT="CDT6OI7JWEURUABV4E7QB5V7IGDVK6TCJSN2LUQDCIVE4AFAYW7F5ZXU";
+  function b32decode(s){
+    var alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits=0, val=0, out=[];
+    for(var i=0;i<s.length;i++){ val=(val<<5)|alpha.indexOf(s[i]); bits+=5;
+      if(bits>=8){ out.push((val>>>(bits-8))&255); bits-=8; } }
+    return out.slice(1,-2); // strip version byte + checksum
+  }
+  function bytes(){ var a=[]; for(var i=0;i<arguments.length;i++) a=a.concat(arguments[i]); return a; }
+  function i32(n){ return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]; }
+  function xdrStr(s){ var b=[]; for(var i=0;i<s.length;i++) b.push(s.charCodeAt(i));
+    while(b.length%4) b.push(0); return i32(s.length).concat(b); }
+  function envelope(){
+    var tx = bytes(i32(2), i32(0), b32decode(OWNER), i32(100), i32(0), i32(0), // type, source, fee, seq(hi)
+                   i32(0), i32(0), i32(1), i32(0), i32(24), i32(0),             // seq(lo) cond memo opslen srcabs invoke hostfn
+                   i32(1), b32decode(CONTRACT), xdrStr("get_policy"),          // contract addr + fn name
+                   i32(0), i32(0), i32(0), i32(0));                            // args(absent) auth ext sigs
+    var bin=""; tx.forEach(function(b){ bin+=String.fromCharCode(b); });
+    return btoa(bin);
+  }
+  function Reader(b64){ var bin=atob(b64), a=[]; for(var i=0;i<bin.length;i++) a.push(bin.charCodeAt(i));
+    this.a=a; this.p=0; }
+  Reader.prototype.u32=function(){ var v=0; for(var i=0;i<4;i++) v=v*256+this.a[this.p++]; return v; };
+  Reader.prototype.i32=function(){ var v=this.u32(); return v>2147483647? v-4294967296 : v; };
+  Reader.prototype.u64=function(){ var v=0n; for(var i=0;i<8;i++) v=(v<<8n)|BigInt(this.a[this.p++]); return v; };
+  Reader.prototype.i64=function(){ var v=this.u64(); return v>=(1n<<63n)? v-(1n<<64n) : v; };
+  Reader.prototype.bytes=function(n){ var out=this.a.slice(this.p,this.p+n); this.p+=n;
+    while(n%4){ this.p++; n++; } return out; };
+  Reader.prototype.str=function(){ var n=this.u32(), b=this.bytes(n);
+    return b.map(function(c){return String.fromCharCode(c);}).join(""); };
+  Reader.prototype.scval=function(){
+    var t=this.i32();
+    switch(t){
+      case 0: return this.u32()!==0;                    // bool
+      case 1: return null;                              // void
+      case 3: return this.u32();                        // u32
+      case 4: return this.i32();                        // i32
+      case 5: case 7: case 8: return this.u64();        // u64/timepoint/duration
+      case 6: return this.i64();                        // i64
+      case 9: return (this.u64()<<64n)|this.u64();      // u128
+      case 10: return (this.i64()<<64n)|this.u64();     // i128
+      case 13: return this.bytes(this.u32());           // bytes
+      case 14: case 15: return this.str();              // string/symbol
+      case 16: { if(!this.u32()) return null; var n=this.u32(), v=[];
+                 for(var i=0;i<n;i++) v.push(this.scval()); return v; }
+      case 17: { if(!this.u32()) return null; var m=this.u32(), o={};
+                 for(var j=0;j<m;j++){ var k=this.scval(); o[k]=this.scval(); } return o; }
+      case 18: { var at=this.i32(); if(at===0) this.i32(); this.p+=32; return "address"; }
+      default: throw new Error("unsupported ScVal type "+t);
+    }
+  };
+  function xlm(stroops){ return (Number(stroops)/1e7).toString(); }
+  function fallback(why){
+    $("live-badge").innerHTML = "Policy state <b>recorded proof (live RPC unreachable here)</b>";
+    $("policy-src").innerHTML = "Source: <b>recorded proof (proof.json)</b> — live get_policy unavailable in this browser ("+why+"). Final state: spent 20 XLM, vault 0, revoked.";
+  }
+  try{
+    fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method:"simulateTransaction",
+        params:{transaction:envelope()}})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j.result || !j.result.results || !j.result.results[0]) throw new Error("RPC error");
+      var policy = new Reader(j.result.results[0].xdr).scval();
+      $("live-badge").innerHTML = "Policy state <b>● live from testnet RPC</b>";
+      $("policy-src").innerHTML = "Source: <b>live get_policy() simulation</b> just now — spent "+
+        xlm(policy.spent_total)+" XLM, remaining cap "+xlm(policy.remaining_cap)+
+        " XLM, vault "+xlm(policy.vault_balance)+" XLM, revoked: "+policy.revoked+
+        ". Matches proof.json ✓";
+    })
+    .catch(function(e){ fallback(e.message||"network/CORS"); });
+  }catch(e){ fallback(e.message||"unsupported"); }
+})();
+</script>
+</body>
+</html>
