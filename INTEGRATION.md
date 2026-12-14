@@ -131,6 +131,32 @@ Notes:
 | 11 | InvalidAmount | Amount ≤ 0 | Fix the amount |
 | 12 | InsufficientBalance | Vault balance < amount | Owner must fund more, or escalate |
 
+## MCP tool: `pay_invoice` (runnable, zero dependencies)
+
+[`tools/mcp-pay-invoice/`](./tools/mcp-pay-invoice/README.md) is a working
+MCP server (manual JSON-RPC over stdio, Node >= 18, no install step) that
+exposes `pay_invoice` and `get_policy` to any MCP-capable agent framework.
+It implements the simulate-first pattern above against the live demo vault:
+
+```bash
+node tools/mcp-pay-invoice/server.mjs        # MCP stdio server
+node examples/agent-pays-invoice.mjs         # allowed + blocked simulations
+node examples/x402-challenge-check.mjs       # read-only x402 challenge check
+```
+
+Default mode is simulation-only: nothing is signed or submitted, and policy
+blocks return structured refusals (`{allowed: false, code: 8, reason:
+"WrongDestination"}`). Real submission requires the operator to set
+`ORBIT_ALLOW_SUBMIT=1` + `AGENT_SECRET` (agent key only) and the call to pass
+`submit: true` after a clean simulation. See the tool README for client
+config, arguments, and result shapes.
+
+x402/MPP status: both protocols are Stellar-native today, but their
+settlement is a signed SEP-41 `transfer(...)` auth entry, which a vault
+`pay()` cannot directly produce. [`X402-NOTES.md`](./X402-NOTES.md) records
+the verified state, a read-only challenge-check proof of concept against
+Stellar's official x402 demo endpoint, and the honest integration options.
+
 ## Safety boundaries
 
 - The cap binds only funds locked in the vault. Keep the agent's own
