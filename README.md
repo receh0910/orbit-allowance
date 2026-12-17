@@ -73,8 +73,7 @@ build step, no wallet, works from `file://` or GitHub Pages:
 ![Demo mobile width](docs/demo-mobile.png)
 ![Judge sandbox: wrong destination blocked by live simulation](docs/demo-sandbox.png)
 
-Demo video (2:38, Unlisted, **v1 flow — will be re-cut for v2 after the
-post-reset deploy**): https://youtu.be/YGJLtqTithA
+Demo video (2:31, Unlisted, v2 flow): https://youtu.be/Ji3k6MsoyJ4
 
 Submission draft: [`SUBMISSION.md`](./SUBMISSION.md). Agent integration
 guide: [`INTEGRATION.md`](./INTEGRATION.md). MCP tool:

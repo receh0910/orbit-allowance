@@ -1,10 +1,10 @@
 # DoraHacks BUIDL draft — Orbit Allowance
 
 > Final package state 17 Dec 2026: v2 final proof deployed (XLM + USDC),
-> live v2 judge vault funded/non-revoked, sandbox + MCP invoice-bound,
-> receipt export shipped. No testnet reset occurred 16 Dec (verified on
-> Horizon). Video re-cut for v2 flow is the remaining presentation step
-> before submit; re-verify every link at submit time.
+> live v2 judge vault funded/non-revoked, sandbox + MCP invoice-bound
+> (sign+submit proven on throwaway vault), receipt export shipped,
+> v2 demo video uploaded Unlisted (youtu.be/Ji3k6MsoyJ4). No testnet
+> reset occurred 16 Dec (verified on Horizon).
 
 ## Title
 
@@ -221,8 +221,7 @@ sandbox + invoice-bound MCP, per-invoice receipt/audit export.)
 
 - Public repo: https://github.com/receh0910/orbit-allowance
 - Live demo: https://receh0910.github.io/orbit-allowance/
-- Demo video (2:38, Unlisted, **v1 flow — re-cut for v2 after
-  post-reset deploy**): https://youtu.be/YGJLtqTithA
+- Demo video (2:31, Unlisted, v2 flow): https://youtu.be/Ji3k6MsoyJ4
 - v2 live judge vault (non-revoked, expires 31 Mar 2027): https://lab.stellar.org/r/testnet/contract/CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE
 - v2 final proof vault XLM: https://lab.stellar.org/r/testnet/contract/CDWZ3EEGTDW4MEDWQRCLUCM7YPKQ6BEXDLZKTUWLIDXJQ7L3TMBHO5E6
 - v2 final proof vault USDC: https://lab.stellar.org/r/testnet/contract/CA76JOG2MXYR3TDYHYQXH4GTPKWA4HSC7RI2XSRWXIMFH24UE36ZGC45
@@ -235,10 +234,9 @@ sandbox + invoice-bound MCP, per-invoice receipt/audit export.)
 
 ## Demo video script outline — v2 flow (2–3 minutes)
 
-> **Re-cut required.** The current video (youtu.be/YGJLtqTithA) shows the
-> v1 flow. Record this version after the post-reset v2 deploy, using the
-> final contract/tx IDs. Every claim on screen must be a real testnet
-> artifact; blocked attempts are labeled simulation-rejected.
+> **Recorded 17 Dec 2026:** https://youtu.be/Ji3k6MsoyJ4 (2:31, Unlisted,
+> v2 flow, final contract/tx IDs; synthetic TTS narration disclosed on
+> YouTube). Outline below is the script it follows.
 
 ### 0:00–0:15 — Hook
 
@@ -252,7 +250,7 @@ sandbox + invoice-bound MCP, per-invoice receipt/audit export.)
 
 ### 0:15–0:40 — The control (approve)
 
-> "I approve invoice INV-2026-101: this supplier, max 20 XLM, bound
+> "I approve invoice INV-2026-301: this supplier, max 20 XLM, bound
 > on-chain to the invoice hash. The agent cannot change the supplier,
 > raise the amount, or invent its own invoice."
 >
