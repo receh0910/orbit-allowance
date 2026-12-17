@@ -24,6 +24,14 @@
   "vault_balance_stroops": "0"
  },
  "final_proof_2026_12_17": {
+  "mcp_sign_submit_proof": {
+   "amount_xlm": "20",
+   "invoice_ref": "INV-2026-601",
+   "note": "MCP pay_invoice submit:true, agent key only, ORBIT_ALLOW_SUBMIT=1. First attempt tx_bad_seq exposed sequence parsing bug; fixed and re-proven.",
+   "status": "SUCCESS",
+   "throwaway_vault": "CCMHPDNQ7DL5PQTD43CCRNMES3X6TFX2BXEL6S5L5VKHEJ3GIOI6OG4P",
+   "tx_hash": "9dacd561b478cfda5458e9a6cb169394708fd59337f49300f69966f7fcf316b6"
+  },
   "receipt_export": {
    "csv": "docs/receipts.csv",
    "json": "docs/receipts.json",

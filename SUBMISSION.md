@@ -200,8 +200,9 @@ checks are unit-tested. We label this instead of inventing hashes.
   contract enforces the binding, not the document's truth.
 - Native XLM + Circle testnet USDC proven end-to-end (final run
   17 Dec 2026). Other SAC assets untested.
-- MCP sign+submit implemented but not exercised against the live demo
-  vault; x402/MPP settlement not claimed (policy gate only).
+- MCP sign+submit exercised on-chain 17 Dec 2026 on a throwaway vault
+  (tx `9dacd561…`, agent key only); x402/MPP settlement not claimed
+  (policy gate only).
 - One agent, one policy per vault instance (deploy one vault per job).
 - Zero users / zero external feedback evidence yet; market story is a
   specific SMB accounts-payable job, not traction.

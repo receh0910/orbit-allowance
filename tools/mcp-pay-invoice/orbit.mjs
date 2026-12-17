@@ -290,7 +290,8 @@ async function accountSeq(cfg, account) {
   const res = await rpc(cfg, "getLedgerEntries", { keys: [key] });
   if (!res.entries?.length) throw new Error(`agent account not found on this network: ${account}`);
   const r = new Reader(Buffer.from(res.entries[0].xdr, "base64"));
-  r.u32();            // lastModifiedLedgerSeq
+  // entries[].xdr is LedgerEntryData only (lastModifiedLedgerSeq is a
+  // separate JSON field) — verified against live RPC 17 Dec 2026.
   r.i32();            // LedgerEntryData discriminant (ACCOUNT=0)
   r.i32(); r.bytes(32); // accountID
   r.i64();            // balance

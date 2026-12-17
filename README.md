@@ -179,14 +179,14 @@ authorization; we mark it only where the scanned material claims it.
   framework. Simulation-first by default — every call runs the real
   contract checks via Soroban RPC, nothing is signed or submitted, and
   policy blocks return structured refusals
-  (`{allowed: false, code: 8, reason: "WrongDestination"}`). Real
+  (`{allowed: false, code: 12, reason: "InvoiceNotApproved"}`). Real
   submission is operator opt-in (`ORBIT_ALLOW_SUBMIT=1` + agent secret
   in env, never logged, refused if it doesn't belong to the configured
-  agent). Honest caveat: the sign+submit path is implemented but was
-  **not exercised against the live demo vault** (that would spend its
-  funds); test it on your own throwaway vault first. Runnable examples:
-  `examples/agent-pays-invoice.mjs` (allowed + two blocked simulations,
-  verified live 14 Dec 2026).
+  agent). Sign+submit exercised on-chain 17 Dec 2026 on a throwaway
+  vault (tx `9dacd561…`, agent key only; deliberately not on the live
+  judge vault, whose approved invoice judges simulate with). Runnable
+  examples: `examples/agent-pays-invoice.mjs` (approved allowed +
+  #12/#14/#15 blocked, verified live 17 Dec 2026).
 - **x402 / MPP policy gate** ([`X402-NOTES.md`](./X402-NOTES.md)): both
   protocols are Stellar-native today, but their settlement is a signed
   SEP-41 `transfer(...)` auth entry that a vault `pay()` cannot directly
@@ -399,9 +399,9 @@ node tools/mcp-pay-invoice/server.mjs  # MCP stdio server (pay_invoice, get_poli
   the contract enforces the binding, not the document's truth.
 - Native XLM and Circle testnet USDC both proven end-to-end
   (final run 17 Dec 2026, `USDC-PROOF.md`). Other SAC assets untested.
-- MCP sign+submit path implemented but not exercised against the live
-  demo vault; x402/MPP settlement not claimed (policy gate only, see
-  `X402-NOTES.md`).
+- MCP sign+submit exercised on-chain 17 Dec 2026 on a throwaway vault
+  (tx `9dacd561…`); x402/MPP settlement not claimed (policy gate only,
+  see `X402-NOTES.md`).
 - One agent, one policy per vault instance; deploy one vault per job.
 - Next: batch invoice approval, MPP session channel under vault policy,
   wallet-connect owner UI, audit + mainnet pilot with a real

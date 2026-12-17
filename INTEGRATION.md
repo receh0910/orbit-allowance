@@ -64,9 +64,15 @@ the amount paid, optional `submit`. Policy blocks return structured
 refusals, e.g. `{allowed: false, code: 12, reason: "InvoiceNotApproved"}`.
 Real submission requires the operator to set `ORBIT_ALLOW_SUBMIT=1` +
 `AGENT_SECRET` (agent key only) and the call to pass `submit: true` after
-a clean simulation. The sign+submit path is implemented dependency-free
-but was not exercised against the live judge vault (that would spend its
-approved invoice); test it on your own throwaway vault first.
+a clean simulation. Exercised end-to-end 17 Dec 2026 on a throwaway v2 vault
+(`CCMHPDNQ7DL5PQTD43CCRNMES3X6TFX2BXEL6S5L5VKHEJ3GIOI6OG4P`): owner
+approved `INV-2026-601` (max 20 XLM), then MCP `pay_invoice` with
+`submit: true` signed with the agent key only and submitted
+[tx `9dacd561…`](https://stellar.expert/explorer/testnet/tx/9dacd561b478cfda5458e9a6cb169394708fd59337f49300f69966f7fcf316b6)
+— SUCCESS on-chain. (First attempt exposed a sequence-number parsing
+bug, `tx_bad_seq`; fixed and re-proven the same day.)
+It was deliberately not exercised against the live judge vault (that
+would spend the invoice judges simulate with).
 
 ## Receipt / audit export
 
