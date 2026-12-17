@@ -1,168 +1,151 @@
-# Orbit Allowance — agent integration guide
+# Orbit Allowance — agent integration guide (v2, invoice-bound)
 
-Give an AI agent a bounded payment budget on Stellar: the owner locks
-funds in an `OrbitVault` Soroban contract with a policy (one allowlisted
-destination, per-payment cap, total cap, expiry); the agent can only call
-`pay` inside that policy. Testnet prototype, not audited — do not use
-with real funds.
+Give an AI agent a bounded accounts-payable budget on Stellar: the owner
+locks funds in an `OrbitVaultV2` Soroban contract whose policy is set
+atomically in the constructor (supplier allowlist, per-payment cap, total
+cap, rolling-window cap, expiry), then **pre-approves each invoice**
+on-chain. The agent can only execute approved invoices — once each,
+inside every cap. It cannot invent, redirect, inflate, or replay a
+payment, and never holds the treasury key. Testnet prototype, not
+audited — do not use with real funds.
 
-Live demo vault (testnet, funded 60 XLM, expires 31 Jan 2027):
-`CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI`
-Try simulations against it in the demo page sandbox (`web/index.html`)
-before integrating anything.
+Live judge vault (testnet, funded 60 XLM, non-revoked, policy expires
+31 Mar 2027, `INV-2026-401` max 20 XLM pre-approved):
+`CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE`
+Try simulations against it in the demo page sandbox (`web/index.html`) or
+`node examples/agent-pays-invoice.mjs` before integrating anything.
 
-## Contract interface (real, from `contracts/orbit-vault/src/lib.rs`)
+## Contract interface (real, from `contracts/orbit-vault-v2/src/lib.rs`)
 
-Amounts are integer stroops (1 XLM = 10,000,000 stroops). `expires_at` is
-a Unix timestamp (seconds).
+Amounts are integer stroops (1 XLM/USDC = 10,000,000 stroops).
+`expires_at` values are Unix timestamps (seconds). `invoice_id` is a
+32-byte id; our convention is
+`SHA-256("<invoice_ref>|<supplier>|<max_amount_stroops>")` computed
+off-chain by the owner (any document hash works — the contract enforces
+the binding stored at approval, not the document's truth).
 
 | Function | Auth | Returns / effect |
 |---|---|---|
-| `initialize(owner, agent, token, destination, per_payment_cap, total_cap, expires_at)` | once, permissionless | Creates the single policy. Initialize immediately after deploy (see Limitations in README). |
-| `fund(from, amount)` | `from` = owner, `require_auth` | Transfers policy token from owner into the vault. |
-| `pay(destination, amount, invoice_ref)` | agent `require_auth` | Checks revoked → expired → allowlist → amount → per-payment cap → total cap → vault balance, then SAC-transfers to `destination` and emits `PaymentEvent`. |
-| `revoke_and_refund()` | owner `require_auth` | Marks revoked, refunds remaining balance to owner, returns refunded stroops. Second call errors. |
-| `get_policy()` | read-only | `{owner, agent, token, destination, per_payment_cap, total_cap, spent_total, remaining_cap, vault_balance, expires_at, revoked}` |
+| `__constructor(owner, agent, token, suppliers, per_payment_cap, total_cap, window_cap, window_seconds, expires_at)` | deployer | Policy set atomically at deploy; invalid params abort deployment. No `initialize` exists. |
+| `fund(from, amount)` | owner | Transfers policy token into the vault. |
+| `add_supplier(supplier)` / `remove_supplier(supplier)` | owner | Maintains allowlist (max 32). Removal immediately cuts off that supplier's pending invoices. |
+| `approve_invoice(invoice_id, supplier, max_amount, expires_at, invoice_ref)` | owner | One-time authorization bound to supplier + max + expiry. An id can be approved once ever. |
+| `cancel_invoice(invoice_id)` | owner | Cancels an unpaid approval permanently. |
+| `pay(invoice_id, destination, amount)` | agent `require_auth` | Checks revoked, expiry, invoice approved/unused/unexpired, supplier binding + allowlist, invoice max, per-payment/window/total caps, balance; then SAC-transfers and consumes the authorization (even a partial payment consumes it). |
+| `revoke_and_refund()` | owner | Kills policy, refunds remainder, returns refunded stroops. |
+| `get_policy()` / `get_invoice(id)` / `is_supplier(addr)` | read-only | Policy + `window_spent` + balance; invoice state; membership. |
 
 Native XLM SAC on testnet:
-`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
-(designed to accept any SAC token id; native XLM and Circle testnet USDC both proven end-to-end, see contracts/orbit-vault-v2/USDC-PROOF.md).
+`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`;
+Circle testnet USDC SAC:
+`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`.
+Both proven end-to-end 17 Dec 2026 (`contracts/orbit-vault-v2/V2-PROOF.md`,
+`USDC-PROOF.md`).
 
-## `pay_invoice()` — agent-side snippet (JS/TS)
+## MCP tool: `pay_invoice` (runnable, zero dependencies)
 
-Pseudocode against the real interface using `@stellar/stellar-sdk`'s
-contract client. The agent holds only its own keypair; it never sees the
-owner/treasury key. Simulate first so a blocked payment costs nothing
-and returns the contract error code.
+[`tools/mcp-pay-invoice/`](./tools/mcp-pay-invoice/README.md) is a working
+MCP server (manual JSON-RPC over stdio, Node >= 18, no install step)
+exposing invoice-bound `pay_invoice` and `get_policy` to any MCP-capable
+agent framework, simulation-first by default:
 
-```ts
-import { contract, Keypair } from "@stellar/stellar-sdk";
-
-const VAULT = "CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI"; // your vault
-const RPC_URL = "https://soroban-testnet.stellar.org";
-const PASSPHRASE = "Test SDF Network ; September 2015";
-const agent = Keypair.fromSecret(process.env.AGENT_SECRET!); // agent key only
-
-const vault = await contract.Client.from({
-  contractId: VAULT,
-  networkPassphrase: PASSPHRASE,
-  rpcUrl: RPC_URL,
-  publicKey: agent.publicKey(),
-  signTransaction: async (xdr) => {
-    const tx = new (await import("@stellar/stellar-sdk")).Transaction(xdr, PASSPHRASE);
-    tx.sign(agent);
-    return tx.toXDR();
-  },
-});
-
-const ERRORS: Record<number, string> = {
-  5: "Revoked", 7: "Expired", 8: "WrongDestination",
-  9: "OverPerPaymentCap", 10: "OverTotalCap",
-  11: "InvalidAmount", 12: "InsufficientBalance",
-};
-
-export async function payInvoice(destination: string, xlm: number, invoiceRef: string) {
-  const amount = BigInt(Math.round(xlm * 10_000_000)); // stroops
-  try {
-    // 1) Simulate: real contract check, no signing, no fee.
-    const sim = await vault.pay(
-      { destination, amount, invoice_ref: invoiceRef },
-      { simulate: true },
-    );
-    // 2) Simulation passed -> sign + submit for real.
-    const sent = await sim.signAndSend();
-    return { ok: true, txHash: sent.sendTransactionResponse?.hash };
-  } catch (e: any) {
-    // Blocked by policy: parse Error(Contract, #N) and surface it to the
-    // agent framework as a hard refusal, not a retryable failure.
-    const code = Number(/#(\d+)/.exec(String(e?.message ?? e))?.[1]);
-    return { ok: false, code, reason: ERRORS[code] ?? "UnknownContractError" };
-  }
-}
-
-// Example: inside policy -> pays; wrong destination / over cap -> blocked.
-await payInvoice("GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z", 20, "INV-2026-001");
+```bash
+node tools/mcp-pay-invoice/server.mjs        # MCP stdio server (live v2 judge vault)
+node examples/agent-pays-invoice.mjs         # approved allowed + #12/#14/#15 blocked, live
+node examples/x402-challenge-check.mjs       # read-only x402 challenge check
+node --test tools/mcp-pay-invoice/receipts.test.mjs   # receipt export tests (4/4)
+node examples/export-receipts.mjs docs/receipt-records.json docs/receipts  # audit export
 ```
 
-Notes:
+`pay_invoice` arguments: `destination`, `amount_xlm` or
+`amount_stroops`, `invoice_ref` (required), optional `invoice_id`
+(64 hex) and `max_amount_stroops` when the approved maximum differs from
+the amount paid, optional `submit`. Policy blocks return structured
+refusals, e.g. `{allowed: false, code: 12, reason: "InvoiceNotApproved"}`.
+Real submission requires the operator to set `ORBIT_ALLOW_SUBMIT=1` +
+`AGENT_SECRET` (agent key only) and the call to pass `submit: true` after
+a clean simulation. The sign+submit path is implemented dependency-free
+but was not exercised against the live judge vault (that would spend its
+approved invoice); test it on your own throwaway vault first.
 
-- `pay` requires the **agent's** authorization (`require_auth` on the
-  policy's agent address). A different signer cannot spend from the vault.
-- Treat policy errors (#5, #7–#12) as final: do not retry with a tweaked
-  destination/amount to probe the policy; escalate to the owner instead.
-- Read `get_policy()` before planning a batch: `remaining_cap` and
-  `vault_balance` tell the agent what budget actually remains.
+## Receipt / audit export
+
+`tools/mcp-pay-invoice/receipts.mjs` turns payment records into
+`receipts.csv` (for the spreadsheet/accountant) + `receipts.json`
+(reconciling totals per asset/status). Paid rows must carry their
+on-chain tx hash; blocked-simulation rows must not — the exporter
+enforces both. The final proof run's export is committed at
+`docs/receipts.csv` / `docs/receipts.json` (12 records: XLM + USDC paid,
+replay/unapproved/wrong-supplier/window blocks, refunds).
 
 ## 10-minute integration (testnet)
 
 1. **Install the Stellar CLI** and Rust + `wasm32v1-none` target
    (https://developers.stellar.org/docs/build/smart-contracts/getting-started/hello-world).
-2. **Create throwaway identities** (owner, agent, supplier) and fund via
+2. **Create throwaway identities** (owner, agent, suppliers) and fund via
    Friendbot — commands in README "Reproduce".
-3. **Build + deploy one vault per job:**
-   `stellar contract build --package orbit-vault`, then
-   `stellar contract deploy --wasm target/wasm32v1-none/release/orbit_vault.wasm --source-account <owner> --network testnet`.
-4. **Initialize immediately** (permissionless-once — do not leave a
-   deployed vault uninitialized): supplier destination, caps in stroops,
-   expiry timestamp. Full command in README.
-5. **Fund** from the owner: `fund --from <owner> --amount <stroops>`.
-6. **Wire the agent:** drop `payInvoice()` above into your agent tool
-   layer with the vault id + agent secret in env. Simulate-first is the
-   default; only sign after a clean simulation.
-7. **Verify:** `get_policy` shows spent/remaining/vault balance; a wrong
-   destination simulation returns `Error(Contract, #8)`.
+3. **Build + deploy one vault per job** with the policy as constructor
+   arguments (see README / `V2-NOTES.md` for the exact argument list):
+   `stellar contract build --package orbit-vault-v2`, then deploy
+   `orbit_vault_v2.wasm` with `-- --owner <G> --agent <G> --token <SAC>
+   --suppliers '["<G>","<G>"]' --per_payment_cap <stroops>
+   --total_cap <stroops> --window_cap <stroops> --window_seconds 86400
+   --expires_at <unix>`.
+4. **Fund** from the owner: `fund --from <owner> --amount <stroops>`.
+5. **Owner approves each invoice** before the agent may pay it:
+   `approve_invoice --invoice_id <sha256 hex> --supplier <G>
+   --max_amount <stroops> --expires_at <unix> --invoice_ref INV-...`.
+6. **Wire the agent:** point the MCP server (or your own client) at the
+   vault with the agent secret in env. Simulate-first is the default;
+   only sign after a clean simulation.
+7. **Verify:** `get_policy` shows caps/window spent/balance; paying an
+   unapproved invoice simulates to `Error(Contract, #12)`.
 8. **End the job:** owner calls `revoke_and_refund()`; remainder returns
-   in the same call and further `pay` attempts fail with #5.
+   in the same call and further `pay` attempts fail with `#3`.
+9. **File the audit trail:** export receipts CSV/JSON per invoice.
 
-## Error codes
+## Error codes (v2)
 
-| Code | Name | Meaning | Agent action |
-|---:|---|---|---|
-| 1 | AlreadyInitialized | `initialize` called twice | Use the existing policy or deploy a new vault |
-| 2 | NotInitialized | Call before `initialize` | Owner must initialize first |
-| 3 | InvalidPolicy | Caps ≤ 0, per-payment > total, or expiry in the past | Fix policy parameters |
-| 4 | Unauthorized | `fund` from a non-owner | Fund from the owner account |
-| 5 | Revoked | Policy revoked by owner | Stop; budget no longer exists |
-| 6 | AlreadyRevoked | Second `revoke_and_refund` | Nothing left to refund |
-| 7 | Expired | Ledger time past `expires_at` | Stop; owner must create a new policy |
-| 8 | WrongDestination | Destination ≠ allowlisted supplier | Stop; do not retry other destinations |
-| 9 | OverPerPaymentCap | Amount > per-payment cap | Split only if the owner intended it; otherwise escalate |
-| 10 | OverTotalCap | Spent + amount > total cap | Budget exhausted; escalate to owner |
-| 11 | InvalidAmount | Amount ≤ 0 | Fix the amount |
-| 12 | InsufficientBalance | Vault balance < amount | Owner must fund more, or escalate |
+| Code | Name | Agent action |
+|---:|---|---|
+| 1 | InvalidPolicy | Fix constructor policy parameters |
+| 2 | Unauthorized | Wrong caller for this action |
+| 3 | Revoked | Stop; budget no longer exists |
+| 4 | AlreadyRevoked | Nothing left to refund |
+| 5 | Expired | Owner must create a new policy |
+| 6 | WrongDestination | Destination not allowlisted; do not retry others |
+| 7 | OverPerPaymentCap | Escalate to owner |
+| 8 | OverTotalCap | Budget exhausted; escalate |
+| 9 | InvalidAmount | Fix the amount |
+| 10 | InsufficientBalance | Owner must fund more |
+| 11 | OverWindowCap | Wait for window capacity to return, or escalate |
+| 12 | InvoiceNotApproved | Owner never approved this invoice; do not invent payments |
+| 13 | InvoiceAlreadyUsed | Replay rejected; invoice already paid |
+| 14 | WrongSupplierForInvoice | Destination is not the approved supplier for this invoice |
+| 15 | OverInvoiceAmount | Amount exceeds owner-approved maximum |
+| 16 | InvoiceExpired | Approval expired; owner must re-approve under a new id |
+| 17 | InvoiceAlreadyApproved | Id already used once ever; use a new id |
+| 18 | SupplierAlreadyAllowed | Already allowlisted |
+| 19 | SupplierNotAllowed | Not allowlisted |
+| 20 | AllowlistFull | Max 32 suppliers |
+| 21 | InvoiceCancelled | Owner cancelled this approval |
+| 22 | WindowHistoryFull | Wait for old payments to age out of the window |
 
-## MCP tool: `pay_invoice` (runnable, zero dependencies)
-
-[`tools/mcp-pay-invoice/`](./tools/mcp-pay-invoice/README.md) is a working
-MCP server (manual JSON-RPC over stdio, Node >= 18, no install step) that
-exposes `pay_invoice` and `get_policy` to any MCP-capable agent framework.
-It implements the simulate-first pattern above against the live demo vault:
-
-```bash
-node tools/mcp-pay-invoice/server.mjs        # MCP stdio server
-node examples/agent-pays-invoice.mjs         # allowed + blocked simulations
-node examples/x402-challenge-check.mjs       # read-only x402 challenge check
-```
-
-Default mode is simulation-only: nothing is signed or submitted, and policy
-blocks return structured refusals (`{allowed: false, code: 8, reason:
-"WrongDestination"}`). Real submission requires the operator to set
-`ORBIT_ALLOW_SUBMIT=1` + `AGENT_SECRET` (agent key only) and the call to pass
-`submit: true` after a clean simulation. See the tool README for client
-config, arguments, and result shapes.
+Treat policy refusals as final: do not retry with a tweaked
+destination/amount/invoice to probe the policy; escalate to the owner.
 
 x402/MPP status: both protocols are Stellar-native today, but their
 settlement is a signed SEP-41 `transfer(...)` auth entry, which a vault
-`pay()` cannot directly produce. [`X402-NOTES.md`](./X402-NOTES.md) records
-the verified state, a read-only challenge-check proof of concept against
-Stellar's official x402 demo endpoint, and the honest integration options.
+`pay()` cannot directly produce. [`X402-NOTES.md`](./X402-NOTES.md)
+records the verified state and honest integration options; settlement
+through the vault is not claimed.
 
 ## Safety boundaries
 
-- The cap binds only funds locked in the vault. Keep the agent's own
-  account balance near zero (fees only) so a compromised agent key has
-  nothing else to spend.
-- One agent, one destination, one policy per vault. Deploy a fresh vault
-  per job/supplier; revoke when done.
-- Unaudited testnet prototype. Mainnet would require constructor-arg
-  initialization, an audit, and a real pilot first.
+- Caps bind only funds locked in the vault. Keep the agent's own account
+  balance near zero (fees only).
+- One agent, one policy per vault. Deploy a fresh vault per job; revoke
+  when done. The owner must approve every invoice — that control is also
+  the friction (batch approval is roadmap, not claimed).
+- Unaudited testnet prototype. Mainnet would require an audit and a real
+  pilot first.

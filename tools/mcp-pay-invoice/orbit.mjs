@@ -13,25 +13,36 @@ import { createHash, createPrivateKey, createPublicKey, sign as edSign } from "n
 export const DEFAULTS = {
   rpcUrl: "https://soroban-testnet.stellar.org",
   networkPassphrase: "Test SDF Network ; September 2015",
-  // Live demo vault from proof.json (live_policy). Override with ORBIT_VAULT.
-  // NOTE: Stellar testnet resets 16 Dec 2026; re-deploy and update this id.
-  vault: "CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI",
+  // Live v2 judge vault from proof.json (live_policy), deployed 17 Dec 2026
+  // with a pre-approved judge invoice INV-2026-401 (max 20 XLM).
+  // Override with ORBIT_VAULT.
+  vault: "CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE",
   agent: "GBAVYQRG6FI6JYWDGFASXQ2ASPYNTRF2APZCU3JANHOEVWYTLUX2J5H5",
 };
 
 export const ERRORS = {
-  1: ["AlreadyInitialized", "initialize called twice; use the existing policy or deploy a new vault"],
-  2: ["NotInitialized", "vault has no policy yet; the owner must initialize first"],
-  3: ["InvalidPolicy", "policy parameters are invalid (caps/expiry)"],
-  4: ["Unauthorized", "fund attempted from a non-owner account"],
-  5: ["Revoked", "the owner revoked this policy; the budget no longer exists"],
-  6: ["AlreadyRevoked", "policy already revoked and refunded"],
-  7: ["Expired", "policy expiry has passed; the owner must create a new policy"],
-  8: ["WrongDestination", "destination is not the allowlisted supplier; do not retry other destinations"],
-  9: ["OverPerPaymentCap", "amount exceeds the per-payment cap; escalate to the owner"],
-  10: ["OverTotalCap", "amount would exceed the total cap; budget exhausted, escalate to the owner"],
-  11: ["InvalidAmount", "amount must be greater than zero"],
-  12: ["InsufficientBalance", "vault balance is below the amount; the owner must fund more"],
+  1: ["InvalidPolicy", "policy parameters are invalid (caps/expiry/suppliers)"],
+  2: ["Unauthorized", "caller is not authorized for this action"],
+  3: ["Revoked", "the owner revoked this policy; the budget no longer exists"],
+  4: ["AlreadyRevoked", "policy already revoked and refunded"],
+  5: ["Expired", "policy expiry has passed; the owner must create a new policy"],
+  6: ["WrongDestination", "destination is not an allowlisted supplier; do not retry other destinations"],
+  7: ["OverPerPaymentCap", "amount exceeds the per-payment cap; escalate to the owner"],
+  8: ["OverTotalCap", "amount would exceed the total cap; budget exhausted, escalate to the owner"],
+  9: ["InvalidAmount", "amount must be greater than zero"],
+  10: ["InsufficientBalance", "vault balance is below the amount; the owner must fund more"],
+  11: ["OverWindowCap", "amount would exceed the rolling-window cap; wait for capacity to return or escalate"],
+  12: ["InvoiceNotApproved", "this invoice was never approved by the owner; the agent cannot invent payments"],
+  13: ["InvoiceAlreadyUsed", "this invoice was already paid; replay is rejected"],
+  14: ["WrongSupplierForInvoice", "destination does not match the supplier this invoice was approved for"],
+  15: ["OverInvoiceAmount", "amount exceeds the owner-approved maximum for this invoice"],
+  16: ["InvoiceExpired", "the owner approval for this invoice has expired"],
+  17: ["InvoiceAlreadyApproved", "this invoice id was already approved once; ids are single-use ever"],
+  18: ["SupplierAlreadyAllowed", "supplier is already allowlisted"],
+  19: ["SupplierNotAllowed", "supplier is not allowlisted"],
+  20: ["AllowlistFull", "supplier allowlist is full (32)"],
+  21: ["InvoiceCancelled", "the owner cancelled this invoice approval"],
+  22: ["WindowHistoryFull", "rolling-window history is full; wait for old payments to age out"],
 };
 
 export function configFromEnv(env = process.env) {
@@ -116,6 +127,28 @@ function scValI128(v) {
 const scValString = (s) => Buffer.concat([i32(14), xdrString(s)]);
 const scValSymbol = (s) => Buffer.concat([i32(15), xdrString(s)]);
 const scValBytes = (buf) => Buffer.concat([i32(13), xdrBytes(buf)]);
+// BytesN<32> is SCV_BYTES with a fixed 32-byte payload.
+const scValBytesN32 = (buf) => {
+  if (buf.length !== 32) throw new Error("invoice_id must be exactly 32 bytes");
+  return Buffer.concat([i32(13), xdrBytes(buf)]);
+};
+
+/**
+ * Invoice id convention: SHA-256 of "<ref>|<supplier>|<max_amount_stroops>".
+ * The owner computes this off-chain and approves it on-chain; the agent
+ * derives the same id from the invoice it was handed. Pass an explicit
+ * invoiceId (64 hex chars) when the owner used a different document hash.
+ */
+export function invoiceIdFor(invoiceRef, destination, maxAmountStroops) {
+  return createHash("sha256")
+    .update(`${invoiceRef}|${destination}|${BigInt(maxAmountStroops).toString()}`)
+    .digest("hex");
+}
+function invoiceIdBytes({ invoiceId, invoiceRef, destination, amountStroops, maxAmountStroops }) {
+  const hex = invoiceId || invoiceIdFor(invoiceRef, destination, maxAmountStroops ?? amountStroops);
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("invoice_id must be 64 hex characters (32 bytes)");
+  return { hex: hex.toLowerCase(), bytes: Buffer.from(hex, "hex") };
+}
 
 class Reader {
   constructor(buf) { this.buf = buf; this.p = 0; }
@@ -206,16 +239,17 @@ export async function getPolicy(cfg = configFromEnv()) {
  * Simulate an agent payment against the vault. Signs and submits nothing.
  * Returns a verdict object; policy blocks are verdicts, not exceptions.
  */
-export async function simulatePay(cfg, { destination, amountStroops, invoiceRef }) {
+export async function simulatePay(cfg, { destination, amountStroops, invoiceRef, invoiceId, maxAmountStroops }) {
   const amount = BigInt(amountStroops);
+  const inv = invoiceIdBytes({ invoiceId, invoiceRef, destination, amountStroops: amount, maxAmountStroops });
   const sim = await rpc(cfg, "simulateTransaction", {
     transaction: invokeEnvelope(cfg, cfg.agent, "pay", [
-      scValAddress(destination), scValI128(amount), scValString(String(invoiceRef).slice(0, 64)),
+      scValBytesN32(inv.bytes), scValAddress(destination), scValI128(amount),
     ]),
   });
   const base = {
     vault: cfg.vault, destination, amountStroops: amount.toString(),
-    amountXlm: Number(amount) / 1e7, invoiceRef, mode: "simulation-only",
+    amountXlm: Number(amount) / 1e7, invoiceRef, invoiceId: inv.hex, mode: "simulation-only",
     latestLedger: sim.latestLedger,
   };
   if (sim.error) {
@@ -305,7 +339,7 @@ function signAuthEntry(cfg, entryB64, kp, expirationLedger) {
  * NOTE: implemented dependency-free; not exercised against the live demo
  * vault (that would spend its funds). Test on your own throwaway vault first.
  */
-export async function submitPay(cfg, verdict, { destination, amountStroops, invoiceRef }, env = process.env) {
+export async function submitPay(cfg, verdict, { destination, amountStroops, invoiceRef, invoiceId, maxAmountStroops }, env = process.env) {
   if (env.ORBIT_ALLOW_SUBMIT !== "1") {
     throw new Error("submission disabled: set ORBIT_ALLOW_SUBMIT=1 to opt in (default is simulation-only)");
   }
@@ -328,8 +362,8 @@ export async function submitPay(cfg, verdict, { destination, amountStroops, invo
     u32(1),
     i32(0), i32(24),
     i32(0), scAddress(cfg.vault), xdrString("pay"), u32(3),
+    scValBytesN32(invoiceIdBytes({ invoiceId, invoiceRef, destination, amountStroops, maxAmountStroops }).bytes),
     scValAddress(destination), scValI128(BigInt(amountStroops)),
-    scValString(String(invoiceRef).slice(0, 64)),
     u32(auth.length), ...auth,
     i32(1), Buffer.from(sim.transactionData, "base64"), // SorobanTransactionData
   ]);

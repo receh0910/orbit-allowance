@@ -1,0 +1,184 @@
+{
+  "generatedBy": "orbit-allowance receipt export",
+  "vault": "CDWZ3EEGTDW4MEDWQRCLUCM7YPKQ6BEXDLZKTUWLIDXJQ7L3TMBHO5E6",
+  "network": "Stellar testnet",
+  "recordCount": 12,
+  "totals": {
+    "XLM:paid": {
+      "count": 1,
+      "totalStroops": "200000000",
+      "total": "20"
+    },
+    "XLM:blocked-simulation": {
+      "count": 4,
+      "totalStroops": "900000000",
+      "total": "90"
+    },
+    "XLM:refunded": {
+      "count": 1,
+      "totalStroops": "400000000",
+      "total": "40"
+    },
+    "USDC:paid": {
+      "count": 1,
+      "totalStroops": "150000000",
+      "total": "15"
+    },
+    "USDC:blocked-simulation": {
+      "count": 4,
+      "totalStroops": "700000000",
+      "total": "70"
+    },
+    "USDC:refunded": {
+      "count": 1,
+      "totalStroops": "250000000",
+      "total": "25"
+    }
+  },
+  "records": [
+    {
+      "invoice_ref": "INV-2026-301",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "200000000",
+      "amount": "20",
+      "asset": "XLM",
+      "status": "paid",
+      "tx_hash": "ae59c133056a8aa584af208f493edafd5e3dc357b55b827271622336672f24db",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "owner-approved invoice paid by agent on-chain (final proof run)"
+    },
+    {
+      "invoice_ref": "INV-2026-301",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "200000000",
+      "amount": "20",
+      "asset": "XLM",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "replay attempt: Error(Contract, #13) InvoiceAlreadyUsed"
+    },
+    {
+      "invoice_ref": "INV-2026-399",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "200000000",
+      "amount": "20",
+      "asset": "XLM",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "unapproved invoice: Error(Contract, #12) InvoiceNotApproved"
+    },
+    {
+      "invoice_ref": "INV-2026-302",
+      "supplier": "GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI",
+      "amount_stroops": "250000000",
+      "amount": "25",
+      "asset": "XLM",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "wrong supplier for invoice: Error(Contract, #14) WrongSupplierForInvoice"
+    },
+    {
+      "invoice_ref": "INV-2026-302",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "250000000",
+      "amount": "25",
+      "asset": "XLM",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "rolling-window cap: Error(Contract, #11) OverWindowCap"
+    },
+    {
+      "invoice_ref": "INV-2026-302",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "400000000",
+      "amount": "40",
+      "asset": "XLM",
+      "status": "refunded",
+      "tx_hash": "3de2dfe189e4e8a733d886ea057707a7ae208f32f88ac0859a36fd812eebca3c",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "owner revoke_and_refund returned the vault remainder"
+    },
+    {
+      "invoice_ref": "INV-2026-501",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "150000000",
+      "amount": "15",
+      "asset": "USDC",
+      "status": "paid",
+      "tx_hash": "24afd84f870e970e434ce839d5eabc22283ba882c8afbafadd5d81ed01cfdd2b",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "owner-approved invoice paid by agent on-chain (final proof run)"
+    },
+    {
+      "invoice_ref": "INV-2026-501",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "150000000",
+      "amount": "15",
+      "asset": "USDC",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "replay attempt: Error(Contract, #13) InvoiceAlreadyUsed"
+    },
+    {
+      "invoice_ref": "INV-2026-599",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "150000000",
+      "amount": "15",
+      "asset": "USDC",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "unapproved invoice: Error(Contract, #12) InvoiceNotApproved"
+    },
+    {
+      "invoice_ref": "INV-2026-502",
+      "supplier": "GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI",
+      "amount_stroops": "200000000",
+      "amount": "20",
+      "asset": "USDC",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "wrong supplier for invoice: Error(Contract, #14) WrongSupplierForInvoice"
+    },
+    {
+      "invoice_ref": "INV-2026-502",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "200000000",
+      "amount": "20",
+      "asset": "USDC",
+      "status": "blocked-simulation",
+      "tx_hash": "",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "rolling-window cap: Error(Contract, #11) OverWindowCap"
+    },
+    {
+      "invoice_ref": "INV-2026-502",
+      "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+      "amount_stroops": "250000000",
+      "amount": "25",
+      "asset": "USDC",
+      "status": "refunded",
+      "tx_hash": "c597214e911cd2782a0159798cee4c893542fd8e754213089cbcda7833071aaa",
+      "ledger": "",
+      "timestamp": "2026-12-17",
+      "note": "owner revoke_and_refund returned the vault remainder"
+    }
+  ]
+}

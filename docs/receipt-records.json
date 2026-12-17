@@ -1,0 +1,118 @@
+{
+ "vault": "CDWZ3EEGTDW4MEDWQRCLUCM7YPKQ6BEXDLZKTUWLIDXJQ7L3TMBHO5E6",
+ "network": "Stellar testnet",
+ "records": [
+  {
+   "invoiceRef": "INV-2026-301",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "200000000",
+   "asset": "XLM",
+   "status": "paid",
+   "txHash": "ae59c133056a8aa584af208f493edafd5e3dc357b55b827271622336672f24db",
+   "timestamp": "2026-12-17",
+   "note": "owner-approved invoice paid by agent on-chain (final proof run)"
+  },
+  {
+   "invoiceRef": "INV-2026-301",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "200000000",
+   "asset": "XLM",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "replay attempt: Error(Contract, #13) InvoiceAlreadyUsed"
+  },
+  {
+   "invoiceRef": "INV-2026-399",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "200000000",
+   "asset": "XLM",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "unapproved invoice: Error(Contract, #12) InvoiceNotApproved"
+  },
+  {
+   "invoiceRef": "INV-2026-302",
+   "supplier": "GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI",
+   "amountStroops": "250000000",
+   "asset": "XLM",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "wrong supplier for invoice: Error(Contract, #14) WrongSupplierForInvoice"
+  },
+  {
+   "invoiceRef": "INV-2026-302",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "250000000",
+   "asset": "XLM",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "rolling-window cap: Error(Contract, #11) OverWindowCap"
+  },
+  {
+   "invoiceRef": "INV-2026-302",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "400000000",
+   "asset": "XLM",
+   "status": "refunded",
+   "txHash": "3de2dfe189e4e8a733d886ea057707a7ae208f32f88ac0859a36fd812eebca3c",
+   "timestamp": "2026-12-17",
+   "note": "owner revoke_and_refund returned the vault remainder"
+  },
+  {
+   "invoiceRef": "INV-2026-501",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "150000000",
+   "asset": "USDC",
+   "status": "paid",
+   "txHash": "24afd84f870e970e434ce839d5eabc22283ba882c8afbafadd5d81ed01cfdd2b",
+   "timestamp": "2026-12-17",
+   "note": "owner-approved invoice paid by agent on-chain (final proof run)"
+  },
+  {
+   "invoiceRef": "INV-2026-501",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "150000000",
+   "asset": "USDC",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "replay attempt: Error(Contract, #13) InvoiceAlreadyUsed"
+  },
+  {
+   "invoiceRef": "INV-2026-599",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "150000000",
+   "asset": "USDC",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "unapproved invoice: Error(Contract, #12) InvoiceNotApproved"
+  },
+  {
+   "invoiceRef": "INV-2026-502",
+   "supplier": "GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI",
+   "amountStroops": "200000000",
+   "asset": "USDC",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "wrong supplier for invoice: Error(Contract, #14) WrongSupplierForInvoice"
+  },
+  {
+   "invoiceRef": "INV-2026-502",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "200000000",
+   "asset": "USDC",
+   "status": "blocked-simulation",
+   "timestamp": "2026-12-17",
+   "note": "rolling-window cap: Error(Contract, #11) OverWindowCap"
+  },
+  {
+   "invoiceRef": "INV-2026-502",
+   "supplier": "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",
+   "amountStroops": "250000000",
+   "asset": "USDC",
+   "status": "refunded",
+   "txHash": "c597214e911cd2782a0159798cee4c893542fd8e754213089cbcda7833071aaa",
+   "timestamp": "2026-12-17",
+   "note": "owner revoke_and_refund returned the vault remainder"
+  }
+ ]
+}

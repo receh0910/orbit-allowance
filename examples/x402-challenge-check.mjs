@@ -8,7 +8,8 @@
 //   - Is the amount inside the per-payment cap?
 //   - Is the asset the one the vault holds?
 // The demo charges 0.01 testnet USDC to a fixed payTo, so against the demo
-// vault policy (supplier-only, native XLM) the honest verdict is BLOCKED on
+// v2 judge vault policy (supplier allowlist, native XLM, invoice-bound) the
+// honest verdict is BLOCKED on
 // destination and asset. That mismatch is the point: see X402-NOTES.md for
 // why a vault `pay()` cannot directly settle an x402 `exact` challenge today
 // and what integration shape would work.
@@ -16,7 +17,8 @@
 // Run: node examples/x402-challenge-check.mjs [url]
 
 const URL_ = process.argv[2] || "https://stellar.org/x402-demo/api/protected/testnet";
-// Demo vault policy (proof.json live_policy): supplier-only, 25 XLM/payment,
+// Live v2 judge vault policy (proof.json live_policy): approved supplier,
+// 25 XLM/payment, 40 XLM/rolling-24h,
 // native XLM SAC.
 const POLICY = {
   destination: "GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z",

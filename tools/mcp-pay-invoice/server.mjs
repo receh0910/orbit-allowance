@@ -28,8 +28,9 @@ const TOOLS = [
   {
     name: "pay_invoice",
     description:
-      "Pay a supplier invoice from the Orbit Allowance vault, inside the owner-set policy " +
-      "(allowlisted destination, per-payment cap, total cap, expiry). Runs a real Soroban " +
+      "Pay an owner-approved supplier invoice from the Orbit Allowance v2 vault. The invoice " +
+      "must already be approved on-chain (bound to supplier + max amount + expiry, single-use); " +
+      "the agent cannot invent, redirect, inflate, or replay a payment. Runs a real Soroban " +
       "contract simulation first. Default mode is simulation-only: nothing is signed or " +
       "submitted and no funds move. A policy block returns {allowed:false, code, reason} — " +
       "treat it as a final refusal and escalate to the owner; do not retry with tweaked " +
@@ -41,7 +42,9 @@ const TOOLS = [
         destination: { type: "string", description: "Supplier Stellar address (G... or C...)" },
         amount_xlm: { type: "number", description: "Amount in XLM (e.g. 20). Use amount_stroops for exact integers." },
         amount_stroops: { type: "string", description: "Amount in stroops as a decimal string (1 XLM = 10000000). Overrides amount_xlm." },
-        invoice_ref: { type: "string", description: "Invoice reference recorded in the payment event, e.g. INV-2026-001" },
+        invoice_ref: { type: "string", description: "Owner-approved invoice reference, e.g. INV-2026-401. The invoice_id is derived as SHA-256('<ref>|<destination>|<max_amount_stroops>') unless invoice_id is given." },
+        invoice_id: { type: "string", description: "Explicit 32-byte invoice id (64 hex chars) if the owner approved a document hash instead of the derived id." },
+        max_amount_stroops: { type: "string", description: "Owner-approved maximum for this invoice in stroops, when it differs from the amount being paid (used to derive invoice_id)." },
         submit: { type: "boolean", description: "Request real signing+submission after a passing simulation. Ignored/refused unless the operator opted in via env." },
       },
       required: ["destination", "invoice_ref"],
@@ -50,8 +53,8 @@ const TOOLS = [
   {
     name: "get_policy",
     description:
-      "Read the live Orbit vault policy: owner, agent, allowlisted destination, per-payment " +
-      "and total caps, spent, remaining cap, vault balance, expiry, revoked flag. " +
+      "Read the live Orbit v2 vault policy: owner, agent, supplier allowlist, per-payment, " +
+      "total and rolling-window caps, window spent, spent, remaining cap, vault balance, expiry, revoked flag. " +
       "Check remaining_cap and vault_balance before planning payments.",
     inputSchema: { type: "object", properties: {} },
   },
@@ -70,7 +73,8 @@ async function callTool(name, args = {}) {
     : BigInt(Math.round(Number(args.amount_xlm) * 1e7));
   if (!(amountStroops > 0n)) throw new Error("amount must be greater than zero (amount_xlm or amount_stroops)");
 
-  const verdict = await simulatePay(cfg, { destination, amountStroops, invoiceRef: invoice_ref });
+  const payArgs = { destination, amountStroops, invoiceRef: invoice_ref, invoiceId: args.invoice_id, maxAmountStroops: args.max_amount_stroops };
+  const verdict = await simulatePay(cfg, payArgs);
   const out = publicVerdict(verdict);
   out.submitEnabled = submitEnabled;
   if (submit === true) {
@@ -83,7 +87,7 @@ async function callTool(name, args = {}) {
         "not submitted: server is simulation-only. The operator must set " +
         "ORBIT_ALLOW_SUBMIT=1 and AGENT_SECRET to enable signing/submission.";
     } else {
-      const res = await submitPay(cfg, verdict, { destination, amountStroops, invoiceRef: invoice_ref });
+      const res = await submitPay(cfg, verdict, payArgs);
       Object.assign(out, res, { mode: "submitted" });
     }
   }
@@ -111,7 +115,7 @@ async function handle(line) {
         reply(id, {
           protocolVersion: params?.protocolVersion || "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "orbit-allowance-pay-invoice", version: "0.1.0" },
+          serverInfo: { name: "orbit-allowance-pay-invoice", version: "0.2.0" },
         });
         break;
       case "notifications/initialized":

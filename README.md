@@ -34,38 +34,39 @@ outside the vault (keep the agent account near zero — fees only).
   initialization (no `initialize` race), multi-supplier allowlist (up to
   32, owner add/remove), true rolling-window cap, and invoice-bound
   one-time authorizations. 28/28 unit tests (incl. 7 negative-control
-guard-deletion tests; CI in `.github/workflows/ci.yml`); proven
-end-to-end in a
-  **pre-reset testnet rehearsal** on 14 Dec 2026
+  guard-deletion tests; CI in `.github/workflows/ci.yml`); proven
+  end-to-end on testnet in XLM and USDC, final proof run 17 Dec 2026
   ([`V2-PROOF.md`](./contracts/orbit-vault-v2/V2-PROOF.md),
-  [`V2-NOTES.md`](./contracts/orbit-vault-v2/V2-NOTES.md)). Stellar
-  testnet resets 16 Dec 2026, so the rehearsal contract/tx links are
-  expected to vanish; final v2 deploy + proof run happens after the
-  reset, before submission.
-- **v1 (`contracts/orbit-vault/`) — the live demo vault + fallback.**
-  Single supplier, per-payment/total caps, expiry, revoke/refund. This
-  is what the demo page replay, judge sandbox, and MCP tool run against
-  today, because a fresh v1 vault is live and funded on testnet right
-  now. v1's known weakness (permissionless-once `initialize`) is exactly
-  what v2's constructor removes.
+  [`USDC-PROOF.md`](./contracts/orbit-vault-v2/USDC-PROOF.md),
+  [`V2-NOTES.md`](./contracts/orbit-vault-v2/V2-NOTES.md)). The judge
+  sandbox and the MCP `pay_invoice` tool run against a **live, funded,
+  non-revoked v2 vault** with one owner-approved invoice judges can
+  simulate paying. (We verified on Horizon 17 Dec that the rumored
+  16 Dec testnet reset did not happen — owner account and exact
+  rehearsal balances survived, and current Stellar docs list no 2026
+  resets — and still re-deployed fresh final vaults for judge-operable
+  proof. The 14 Dec rehearsal remains valid supporting evidence.)
+- **v1 (`contracts/orbit-vault/`) — historical fallback.** Single
+  supplier, per-payment/total caps, expiry, revoke/refund; the recorded
+  replay on the demo page shows its 14 Dec proof run. v1's known
+  weakness (permissionless-once `initialize`) is exactly what v2's
+  constructor removes.
 
 ## Demo (judge surface)
 
 Open [`web/index.html`](./web/index.html) — a single static file, no
 build step, no wallet, works from `file://` or GitHub Pages:
 
-1. **Recorded replay** of the completed 14 Dec v1 testnet run in six
-   steps (policy → allowed payment → wrong destination blocked →
-   over-cap blocked → revoke/refund → after-revoke blocked). That
-   historical policy is revoked; the replay is labeled as a recording,
-   not live interaction.
-2. **Judge sandbox** against a fresh, live, non-revoked v1 vault: edit
-   destination/amount and run a real `pay` simulation against Soroban
-   testnet RPC — no signing, nothing submitted. The page attempts a
-   live read-only `get_policy()` read and labels whether the state
-   shown is live or the recorded `proof.json` fallback.
-3. **v2 section**: the invoice-bound flow with the pre-reset rehearsal
-   numbers, labeled as a rehearsal.
+1. **Judge sandbox** against the live, funded, non-revoked **v2** vault
+   `CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE`: the owner
+   pre-approved `INV-2026-401` (supplier, max 20 XLM). Simulate paying
+   it, then change the invoice ref / destination / amount and watch the
+   contract refuse (`#12` unapproved, `#14` wrong supplier, `#15` over
+   approved max) via Soroban testnet RPC — no signing, nothing
+   submitted, the approved invoice stays unused for the next judge.
+2. **v2 final proof** (17 Dec 2026, XLM + USDC) with explorer links.
+3. **Recorded replay** of the completed 14 Dec v1 testnet run in six
+   steps, labeled as a recording (that policy ended revoked).
 
 ![Demo desktop, step 1: owner sets the policy](docs/demo-desktop.png)
 ![Demo desktop, step 3: wrong destination blocked](docs/demo-blocked.png)
@@ -105,9 +106,9 @@ invoice-bound one-time authorization.
 ```text
 Owner ──deploy(constructor policy: 2 suppliers, 25/pay, 60 total,
         40 per rolling 24h, expiry) + fund(60 XLM)──▶ OrbitVaultV2
-Owner ──approve_invoice(INV-2026-101, supplier, max 20 XLM)──▶ bound on-chain
-Agent ──pay(INV-2026-101, supplier, 20 XLM)──▶ checks pass ──▶ SAC transfer
-Agent ──pay(INV-2026-101, ...) again──▶ Error #13 InvoiceAlreadyUsed (blocked)
+Owner ──approve_invoice(INV-2026-301, supplier, max 20 XLM)──▶ bound on-chain
+Agent ──pay(INV-2026-301, supplier, 20 XLM)──▶ checks pass ──▶ SAC transfer
+Agent ──pay(INV-2026-301, ...) again──▶ Error #13 InvoiceAlreadyUsed (blocked)
 Agent ──pay(unapproved invoice)──▶ Error #12 InvoiceNotApproved (blocked)
 Agent ──pay(25 XLM, 20 already in 24h window, cap 40)──▶ Error #11 OverWindowCap
 Owner ──revoke_and_refund()──▶ remainder back to owner; policy dead
@@ -222,32 +223,59 @@ authorization; we mark it only where the scanned material claims it.
   at $0. Mainnet would require an audit and a real pilot first; it is
   not a flip-the-switch deployment.
 
-## Testnet proof (14 Dec 2026)
+## Testnet proof (final run, 17 Dec 2026)
 
-### v2 pre-reset rehearsal
+### v2 final proof — XLM
 
 Full record: [`V2-PROOF.md`](./contracts/orbit-vault-v2/V2-PROOF.md).
-Contract `CCNBYKZHWWELMUSRW4A4BWPXA44LBTTTBX5PNNTZVPKUGMRMQQFDS6GK`,
-WASM 16,977 bytes, constructor policy: 2 suppliers, 25 XLM/payment,
-60 XLM total, **40 XLM per rolling 24h**, expires 31 Jan 2027, funded
-60 XLM. **Rehearsal only** — the 16 Dec testnet reset is expected to
-wipe this contract and its tx links; final deploy + proof after reset.
+Proof vault `CDWZ3EEGTDW4MEDWQRCLUCM7YPKQ6BEXDLZKTUWLIDXJQ7L3TMBHO5E6`
+(ended revoked by design), WASM 16,977 bytes
+(hash `7643276b941d74c2281f99055e861e733e7ff9a9bcf9b95c1bc7dbd2ce4a6d65`),
+constructor policy: 2 suppliers, 25 XLM/payment, 60 XLM total,
+**40 XLM per rolling 24h**, policy expires 31 Mar 2027, funded 60 XLM.
+Live judge vault (non-revoked, funded, `INV-2026-401` pre-approved):
+`CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE`.
 
 | Step | Tx / result |
 |---|---|
-| Deploy with constructor policy | [`22fe4832…`](https://stellar.expert/explorer/testnet/tx/22fe48321dd23d5ac450666877d1e1641b815a864ba2d3ba3da7df0f7c5a1f84) |
-| Fund 60 XLM | [`26293f59…`](https://stellar.expert/explorer/testnet/tx/26293f59afe92329b34ca55fb457196bdc34224cd4570b8e8a4aa72f5ae5b52a) |
-| Owner approves INV-2026-101 (max 20 XLM) | [`e2c082e5…`](https://stellar.expert/explorer/testnet/tx/e2c082e5616de0e225422685a02f455803a098512ff3d29e31c11cf876aeadcb) |
-| Agent pays INV-2026-101, 20 XLM | [`ad986656…`](https://stellar.expert/explorer/testnet/tx/ad986656ebccbcbfeeb50d2cc82f56b949670a4b1ad90679da3d8146c89ef93f) |
-| Agent replays INV-2026-101 | simulation-rejected `Error(Contract, #13)` InvoiceAlreadyUsed |
+| Deploy with constructor policy | [`c26b130a…`](https://stellar.expert/explorer/testnet/tx/c26b130ae6469ed32d127bb13c330052bdf2a8aafd2c3b7bc56116c08d5b6d70) |
+| Fund 60 XLM | [`c20c4185…`](https://stellar.expert/explorer/testnet/tx/c20c41858d520c137b865af8d9b7d34bca608ddb136f4bdee98918cd30320c7a) |
+| Owner approves INV-2026-301 (max 20 XLM) | [`96c4af99…`](https://stellar.expert/explorer/testnet/tx/96c4af993d827e1ac0370fba8e4a4db070de46e7cecf288cac383947eadacd48) |
+| Agent pays INV-2026-301, 20 XLM | [`ae59c133…`](https://stellar.expert/explorer/testnet/tx/ae59c133056a8aa584af208f493edafd5e3dc357b55b827271622336672f24db) |
+| Agent replays INV-2026-301 | simulation-rejected `Error(Contract, #13)` InvoiceAlreadyUsed |
 | Agent pays unapproved invoice | simulation-rejected `Error(Contract, #12)` InvoiceNotApproved |
-| Owner approves INV-2026-102 (max 25 XLM) | [`59fe3fb3…`](https://stellar.expert/explorer/testnet/tx/59fe3fb39f7459b42537e17fd5eafe69f2c11096fcd50eac7270f1d388fb37d3) |
+| Agent pays INV-2026-302 to wrong supplier | simulation-rejected `Error(Contract, #14)` WrongSupplierForInvoice |
+| Owner approves INV-2026-302 (max 25 XLM) | [`21112afa…`](https://stellar.expert/explorer/testnet/tx/21112afacd462054ef5928b732a3c294a51503456d500c7fc4bf5ffe67ecac22) |
 | Agent pays 25 XLM (20 already in window, cap 40) | simulation-rejected `Error(Contract, #11)` OverWindowCap |
-| Owner revoke + refund | [`d8c55223…`](https://stellar.expert/explorer/testnet/tx/d8c55223a6010b8536e0b6d8d5e80c54498af856ff06e9ad3c19116c0c7f5e91) — vault 0 after |
+| Owner revoke + refund | [`3de2dfe1…`](https://stellar.expert/explorer/testnet/tx/3de2dfe189e4e8a733d886ea057707a7ae208f32f88ac0859a36fd812eebca3c) — vault 0 after |
 | Agent pays after revoke | simulation-rejected `Error(Contract, #3)` Revoked |
 
 Final `get_policy`: spent 20 XLM, window_spent 20 XLM, remaining cap
 40 XLM, vault 0, revoked true.
+
+### v2 final proof — USDC
+
+Full record: [`USDC-PROOF.md`](./contracts/orbit-vault-v2/USDC-PROOF.md).
+Vault `CA76JOG2MXYR3TDYHYQXH4GTPKWA4HSC7RI2XSRWXIMFH24UE36ZGC45`, Circle
+testnet USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`,
+policy 20 USDC/payment, 40 total, 30 per rolling 24h, funded 40 USDC:
+agent pays owner-approved `INV-2026-501` 15 USDC on-chain
+([`24afd84f…`](https://stellar.expert/explorer/testnet/tx/24afd84f870e970e434ce839d5eabc22283ba882c8afbafadd5d81ed01cfdd2b));
+replay `#13`, unapproved `#12`, wrong-supplier `#14`, window-cap `#11`
+all simulation-rejected; revoke refunds 25 USDC
+([`c597214e…`](https://stellar.expert/explorer/testnet/tx/c597214e911cd2782a0159798cee4c893542fd8e754213089cbcda7833071aaa)).
+
+### Per-invoice receipt / audit export
+
+Every proof payment and blocked attempt above is exported as the audit
+trail a shop owner files: [`docs/receipts.csv`](./docs/receipts.csv) +
+[`docs/receipts.json`](./docs/receipts.json) (12 records, reconciling
+totals per asset/status), generated from
+[`docs/receipt-records.json`](./docs/receipt-records.json) by
+`node examples/export-receipts.mjs docs/receipt-records.json docs/receipts`.
+Paid rows must carry their on-chain tx hash; blocked-simulation rows
+must not — the exporter enforces both and its tests run with
+`node --test tools/mcp-pay-invoice/receipts.test.mjs` (4/4).
 
 ### v1 historical proof run + live demo vault
 
@@ -267,17 +295,19 @@ supplier-only, 25 XLM/payment, 60 XLM total, funded 60 XLM.
 | Owner revoke + refund | [`b93a69fc…`](https://stellar.expert/explorer/testnet/tx/b93a69fc54ecdb22859ad8c2039e93bb80aeb4a9571c965203616ed43cf63391) | 40 XLM refunded; owner 9,938.29 → 9,978.29 XLM; vault 0 |
 | Agent pays after revoke | simulation-rejected | `Error(Contract, #5)` Revoked |
 
-**Fresh live demo policy (v1, for judging):** a second v1 vault,
-`CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI`, deployed
-14 Dec 2026, funded 60 XLM (supplier-only, 25/60 caps, expires 31 Jan
-2027), left live and non-revoked. The demo sandbox and MCP tool point
-at it. Sandbox simulations verified: supplier 20 XLM simulates OK,
-wrong destination → `#8`, 30 XLM → `#9`.
+**Live judge vault (v2, for judging):**
+`CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE`, deployed
+17 Dec 2026, funded 60 XLM (2 suppliers, 25/payment, 60 total, 40 per
+rolling 24h, policy expires 31 Mar 2027), left live and non-revoked
+with `INV-2026-401` (max 20 XLM) pre-approved. The demo sandbox, MCP
+tool, and `examples/agent-pays-invoice.mjs` point at it; simulations
+verified live 17 Dec: approved invoice allowed, unapproved → `#12`,
+wrong supplier → `#14`, over approved max → `#15`.
 
-**Testnet reset warning:** Stellar testnet resets 16 Dec 2026, so both
-v2 rehearsal links and the v1 live vault (and historical tx links) may
-vanish. Re-deploy / re-fund / re-proof after the reset and update IDs
-before submission; `proof.json`, `V2-PROOF.md`, and screenshots are the
+**Reset note:** no testnet reset occurred on 16 Dec 2026 (verified on
+Horizon 17 Dec; current Stellar docs list no resets scheduled for
+2026). A future reset would wipe testnet vaults; `proof.json`,
+`V2-PROOF.md`, `USDC-PROOF.md`, receipts, and screenshots are the
 durable record.
 
 Honest note on blocked attempts: the Stellar CLI simulates before
@@ -334,7 +364,7 @@ stellar contract id asset --asset native --network testnet
 Deploy v2 with the policy as constructor arguments (owner, agent, token,
 supplier list, caps in stroops, window, expiry — see the interface table
 above and `V2-NOTES.md`), then `fund`, `approve_invoice`, and agent
-`pay` exactly as in the rehearsal table. The v1 flow is: deploy
+`pay` exactly as in the final proof table. The v1 flow is: deploy
 `orbit_vault.wasm`, `initialize` immediately (permissionless-once), `fund`,
 agent `pay --destination <SUPPLIER_G> --amount 200000000
 --invoice_ref INV-2026-001`, blocked attempts return `Error(Contract,
@@ -349,7 +379,9 @@ directly; the transactions are ordinary testnet transactions either way.
 Agent side, no contract work needed:
 
 ```bash
-node examples/agent-pays-invoice.mjs   # allowed + two blocked simulations
+node examples/agent-pays-invoice.mjs   # approved allowed + #12/#14/#15 blocked (live v2 judge vault)
+node --test tools/mcp-pay-invoice/receipts.test.mjs  # receipt export tests (4/4)
+node examples/export-receipts.mjs docs/receipt-records.json docs/receipts  # regenerate audit export
 node examples/x402-challenge-check.mjs # read-only x402 challenge vs policy
 node tools/mcp-pay-invoice/server.mjs  # MCP stdio server (pay_invoice, get_policy)
 ```
@@ -366,12 +398,12 @@ node tools/mcp-pay-invoice/server.mjs  # MCP stdio server (pay_invoice, get_poli
 - `invoice_id` is only as trustworthy as the owner's off-chain hashing;
   the contract enforces the binding, not the document's truth.
 - Native XLM and Circle testnet USDC both proven end-to-end
-  (`USDC-PROOF.md`, pre-reset rehearsal; repeat after 16 Dec reset).
-  Other SAC assets untested.
+  (final run 17 Dec 2026, `USDC-PROOF.md`). Other SAC assets untested.
 - MCP sign+submit path implemented but not exercised against the live
   demo vault; x402/MPP settlement not claimed (policy gate only, see
   `X402-NOTES.md`).
 - One agent, one policy per vault instance; deploy one vault per job.
-- Next: post-reset v2 deploy + proof (XLM + USDC) + video re-cut,
-  receipts/export, batch invoice approval, MPP session channel under
-  vault policy, audit + mainnet pilot with a real small-business user.
+- Next: batch invoice approval, MPP session channel under vault policy,
+  wallet-connect owner UI, audit + mainnet pilot with a real
+  small-business user. (Per-invoice receipt/audit export shipped:
+  `docs/receipts.csv` / `docs/receipts.json`.)

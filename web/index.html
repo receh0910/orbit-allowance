@@ -110,12 +110,12 @@
   rolling-window cap · expiry</b> — and the agent can only execute <b>one-time invoices the owner
   already approved</b>. "Cannot exceed" means cannot exceed <b>from this vault</b> (unaudited
   testnet prototype; the caps do not bind funds held elsewhere).
-  Below: a recorded replay of the v1 proof run, a live sandbox against the v1 demo vault, then the
-  v2 invoice-bound flow with its pre-reset rehearsal proof.</p>
+  Below: a live sandbox against the v2 judge vault (try the owner-approved invoice yourself),
+  the final v2 proof run of 17 Dec 2026 in XLM and USDC, then the recorded v1 replay for history.</p>
   <div class="badges">
     <span class="badge">Network <b>Stellar testnet</b></span>
     <span class="badge">Contract <b>Soroban (Rust)</b></span>
-    <span class="badge">Asset <b>native XLM via SAC</b></span>
+    <span class="badge">Assets <b>XLM + USDC via SAC</b></span>
     <span class="badge">Unit tests <b>v2 28/28 · v1 7/7 pass</b></span>
     <span class="badge live" id="live-badge">Live demo vault <b>checking live RPC…</b></span>
   </div>
@@ -172,21 +172,25 @@
 
 
   <section id="sandbox">
-    <h2>Judge sandbox — try the live v1 vault</h2>
-    <p>A fresh vault is <b>live, funded with 60 XLM, and non-revoked</b> on testnet
-    (supplier-only, 25 XLM per payment, 60 XLM total, expires 31 Jan 2027;
-    note the 16 Dec 2026 testnet reset may wipe it — it will be re-deployed after reset):
-    <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI" target="_blank" rel="noopener">CCZPD6QB…GCRI</a>.
-    Pick a destination and amount, then simulate an agent payment. This runs the real contract
-    check via Soroban RPC <span class="mono">simulateTransaction</span> — no signing, nothing is
-    submitted, and no funds move. Blocked attempts return the contract's actual error code.</p>
+    <h2>Judge sandbox — try the live v2 vault yourself</h2>
+    <p>The v2 judge vault is <b>live, funded with 60 XLM, and non-revoked</b> on testnet
+    (2 allowlisted suppliers, 25 XLM per payment, 60 XLM total, 40 XLM per rolling 24h,
+    policy expires 31 Mar 2027):
+    <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE" target="_blank" rel="noopener">CBU75UFE…VNNE</a>.
+    The owner has pre-approved exactly one invoice for you:
+    <b class="mono">INV-2026-401</b> (approved supplier, max 20 XLM, expires 28 Feb 2027;
+    approval tx <a class="mono" href="https://stellar.expert/explorer/testnet/tx/2aeb16cf0c55cfca89b411a09f4d308a6314d2a6a7b18562dd9e179e790ed9f3" target="_blank" rel="noopener">2aeb16cf…</a>).
+    Simulate the agent paying it — then change the invoice reference, destination, or amount and
+    watch the contract refuse. This runs the real contract check via Soroban RPC
+    <span class="mono">simulateTransaction</span> — no signing, nothing is submitted, no funds
+    move, and the approved invoice stays unused for the next judge.</p>
     <div class="card">
       <div class="sandbox-form">
         <div>
           <label for="sb-preset">Destination preset</label>
           <select id="sb-preset">
-            <option value="supplier">Approved supplier (allowlisted)</option>
-            <option value="wrong">Wrong address (not allowlisted)</option>
+            <option value="supplier">Approved supplier for INV-2026-401</option>
+            <option value="wrong">Other allowlisted supplier (wrong for this invoice)</option>
             <option value="custom">Custom address…</option>
           </select>
         </div>
@@ -200,16 +204,20 @@
                  value="GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z">
         </div>
         <div>
-          <label for="sb-invoice">Invoice reference</label>
-          <input id="sb-invoice" type="text" value="INV-SANDBOX-001" maxlength="32">
+          <label for="sb-invoice">Invoice reference (owner-approved)</label>
+          <input id="sb-invoice" type="text" value="INV-2026-401" maxlength="32">
+        </div>
+        <div>
+          <label for="sb-max">Owner-approved maximum (XLM)</label>
+          <input id="sb-max" type="number" min="0" step="0.5" value="20">
         </div>
         <div style="align-self:end">
           <button id="sb-run" class="primary" type="button">Simulate agent payment</button>
         </div>
       </div>
-      <div class="attempt" id="sb-attempt" style="margin-top:16px">pay(destination, amount, invoice_ref) — press Simulate</div>
+      <div class="attempt" id="sb-attempt" style="margin-top:16px">pay(invoice_id, destination, amount) — press Simulate</div>
       <div class="verdict neutral" id="sb-verdict" style="margin-top:12px">No simulation yet.
-        <small>Try: supplier + 20 XLM (allowed) · wrong address + 10 XLM (blocked #8) · supplier + 30 XLM (blocked #9).</small></div>
+        <small>Try: INV-2026-401 + supplier + 20 XLM (allowed) · change ref to INV-2026-999 (blocked #12 InvoiceNotApproved) · other supplier (blocked #14) · amount 25 XLM (blocked #15 OverInvoiceAmount).</small></div>
       <p class="src" id="sb-src">Simulation source: <b>live Soroban RPC</b> against the fresh vault.
       If RPC is unreachable from your browser, the verdict falls back to an offline policy-state
       check and says so.</p>
@@ -217,7 +225,7 @@
   </section>
 
   <section id="v2">
-    <h2>v2 — invoice-bound payments (pre-reset rehearsal)</h2>
+    <h2>v2 — invoice-bound payments (final proof, 17 Dec 2026)</h2>
     <p>The headline design. Policy is set <b>atomically in the contract constructor</b> at deploy —
     no <span class="mono">initialize</span> step to race. The owner then <b>pre-approves each
     invoice</b>: a one-time authorization bound on-chain to a specific supplier, maximum amount, and
@@ -228,8 +236,8 @@
         <h3>The flow</h3>
         <ul>
           <li><b>Deploy</b> with constructor policy: 2 allowlisted suppliers · 25 XLM per payment ·
-          60 XLM total · <b>40 XLM per rolling 24h window</b> · expires 31 Jan 2027. Fund 60 XLM.</li>
-          <li><b>Owner approves</b> <span class="mono">INV-2026-101</span> — supplier + max 20 XLM,
+          60 XLM total · <b>40 XLM per rolling 24h window</b> · policy expires 31 Mar 2027. Fund 60 XLM.</li>
+          <li><b>Owner approves</b> <span class="mono">INV-2026-301</span> — supplier + max 20 XLM,
           bound to the invoice id hash. An id can be approved once ever.</li>
           <li><b>Agent pays</b> the approved invoice: 20 XLM transfers via the native-XLM SAC and the
           authorization is consumed — even a partial payment would consume it, so no replayable
@@ -255,26 +263,35 @@
       </div>
     </div>
     <table>
-      <thead><tr><th>v2 rehearsal step</th><th>Evidence</th><th>Result</th></tr></thead>
+      <thead><tr><th>v2 final proof step (XLM)</th><th>Evidence</th><th>Result</th></tr></thead>
       <tbody>
-        <tr><td>Deploy with constructor policy</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/22fe48321dd23d5ac450666877d1e1641b815a864ba2d3ba3da7df0f7c5a1f84" target="_blank" rel="noopener">22fe4832…</a> <span class="tag on">on-chain</span></td><td>WASM 16,977 bytes; policy atomic</td></tr>
-        <tr><td>Fund 60 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/26293f59afe92329b34ca55fb457196bdc34224cd4570b8e8a4aa72f5ae5b52a" target="_blank" rel="noopener">26293f59…</a> <span class="tag on">on-chain</span></td><td>Vault balance 60 XLM</td></tr>
-        <tr><td>Owner approves INV-2026-101 (max 20 XLM)</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/e2c082e5616de0e225422685a02f455803a098512ff3d29e31c11cf876aeadcb" target="_blank" rel="noopener">e2c082e5…</a> <span class="tag on">on-chain</span></td><td>One-time authorization bound</td></tr>
-        <tr><td>Agent pays INV-2026-101, 20 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/ad986656ebccbcbfeeb50d2cc82f56b949670a4b1ad90679da3d8146c89ef93f" target="_blank" rel="noopener">ad986656…</a> <span class="tag on">on-chain</span></td><td>Paid; authorization consumed</td></tr>
-        <tr><td>Agent replays INV-2026-101</td><td><span class="mono">Error(Contract, #13)</span> <span class="tag sim">simulation-rejected</span></td><td>InvoiceAlreadyUsed</td></tr>
+        <tr><td>Deploy with constructor policy</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/c26b130ae6469ed32d127bb13c330052bdf2a8aafd2c3b7bc56116c08d5b6d70" target="_blank" rel="noopener">c26b130a…</a> <span class="tag on">on-chain</span></td><td>WASM 16,977 bytes; policy atomic</td></tr>
+        <tr><td>Fund 60 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/c20c41858d520c137b865af8d9b7d34bca608ddb136f4bdee98918cd30320c7a" target="_blank" rel="noopener">c20c4185…</a> <span class="tag on">on-chain</span></td><td>Vault balance 60 XLM</td></tr>
+        <tr><td>Owner approves INV-2026-301 (max 20 XLM)</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/96c4af993d827e1ac0370fba8e4a4db070de46e7cecf288cac383947eadacd48" target="_blank" rel="noopener">96c4af99…</a> <span class="tag on">on-chain</span></td><td>One-time authorization bound</td></tr>
+        <tr><td>Agent pays INV-2026-301, 20 XLM</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/ae59c133056a8aa584af208f493edafd5e3dc357b55b827271622336672f24db" target="_blank" rel="noopener">ae59c133…</a> <span class="tag on">on-chain</span></td><td>Paid; authorization consumed</td></tr>
+        <tr><td>Agent replays INV-2026-301</td><td><span class="mono">Error(Contract, #13)</span> <span class="tag sim">simulation-rejected</span></td><td>InvoiceAlreadyUsed</td></tr>
         <tr><td>Agent pays unapproved invoice</td><td><span class="mono">Error(Contract, #12)</span> <span class="tag sim">simulation-rejected</span></td><td>InvoiceNotApproved</td></tr>
         <tr><td>Agent pays 25 XLM (window cap 40, 20 used)</td><td><span class="mono">Error(Contract, #11)</span> <span class="tag sim">simulation-rejected</span></td><td>OverWindowCap</td></tr>
-        <tr><td>Owner revoke + refund</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/d8c55223a6010b8536e0b6d8d5e80c54498af856ff06e9ad3c19116c0c7f5e91" target="_blank" rel="noopener">d8c55223…</a> <span class="tag on">on-chain</span></td><td>Vault 0 after refund</td></tr>
+        <tr><td>Owner revoke + refund</td><td><a class="mono" href="https://stellar.expert/explorer/testnet/tx/3de2dfe189e4e8a733d886ea057707a7ae208f32f88ac0859a36fd812eebca3c" target="_blank" rel="noopener">3de2dfe1…</a> <span class="tag on">on-chain</span></td><td>Vault 0 after refund</td></tr>
         <tr><td>Agent pays after revoke</td><td><span class="mono">Error(Contract, #3)</span> <span class="tag sim">simulation-rejected</span></td><td>Revoked — policy is dead</td></tr>
       </tbody>
     </table>
-    <p class="src"><b>Pre-reset rehearsal, labeled honestly:</b> Stellar testnet resets 16 Dec 2026,
-    so this v2 contract
-    (<a class="mono" href="https://lab.stellar.org/r/testnet/contract/CCNBYKZHWWELMUSRW4A4BWPXA44LBTTTBX5PNNTZVPKUGMRMQQFDS6GK" target="_blank" rel="noopener">CCNBYKZH…S6GK</a>)
-    and its tx links are expected to vanish. Final v2 deploy + proof run happens after the reset,
-    before submission. Unit tests: <b>28/28 pass</b> (incl. negative-control guard tests) against a real SAC in the Soroban test host.
+    <p class="src"><b>Final proof, 17 Dec 2026.</b> We verified on Horizon that the rumored
+    16 Dec testnet reset did <b>not</b> happen (the owner account and its exact rehearsal balances
+    survived; current Stellar docs list no 2026 resets) — and still re-deployed fresh final vaults
+    so judges get judge-operable proof, not a rehearsal. Proof vault
+    <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CDWZ3EEGTDW4MEDWQRCLUCM7YPKQ6BEXDLZKTUWLIDXJQ7L3TMBHO5E6" target="_blank" rel="noopener">CDWZ3EEG…HO5E6</a>
+    (ended revoked, as the table shows); the live judge vault above stays funded and non-revoked.
+    The same flow also ran end-to-end in <b>Circle testnet USDC</b> (vault
+    <a class="mono" href="https://lab.stellar.org/r/testnet/contract/CA76JOG2MXYR3TDYHYQXH4GTPKWA4HSC7RI2XSRWXIMFH24UE36ZGC45" target="_blank" rel="noopener">CA76JOG2…GC45</a>:
+    fund 40, pay approved INV-2026-501 15 USDC
+    <a class="mono" href="https://stellar.expert/explorer/testnet/tx/24afd84f870e970e434ce839d5eabc22283ba882c8afbafadd5d81ed01cfdd2b" target="_blank" rel="noopener">24afd84f…</a>,
+    replay #13, unapproved #12, wrong-supplier #14, window #11, revoke refunds 25 USDC).
+    Per-invoice audit export: <span class="mono">docs/receipts.csv</span> / <span class="mono">docs/receipts.json</span>
+    in the repo (paid rows carry tx hashes; blocked-simulation rows never do).
+    Unit tests: <b>28/28 pass</b> (incl. negative-control guard tests) against a real SAC in the Soroban test host.
     Agent frameworks call this through the MCP <span class="mono">pay_invoice</span> tool in the
-    repo (simulation-first, structured policy refusals).</p>
+    repo (invoice-bound, simulation-first, structured policy refusals).</p>
   </section>
 
   <section>
@@ -331,15 +348,16 @@
     <div class="grid2">
       <div class="card"><h3>What it is</h3>
         <p>A testnet prototype proving bounded agent authority end-to-end at $0: v2 constructor policy,
-        invoice approval, allowed pay, replay/unapproved/window-cap blocks, revoke/refund, 28/28 v2 +
-        7/7 v1 unit tests against a real SAC in the Soroban test host, a live v1 sandbox, and an MCP
+        invoice approval, allowed pay, replay/unapproved/wrong-supplier/window-cap blocks, revoke/refund
+        in XLM and USDC, 28/28 v2 + 7/7 v1 unit tests against a real SAC in the Soroban test host,
+        a live v2 judge sandbox, per-invoice receipt export (CSV/JSON), and an invoice-bound MCP
         tool agent frameworks can call.</p></div>
       <div class="card"><h3>What it is not</h3>
         <ul>
           <li>Not audited, not mainnet, not for real funds.</li>
-          <li>v2 proof above is a pre-reset rehearsal; final deploy + proof after the 16 Dec testnet reset.</li>
+          <li>Testnet only: a future testnet reset would wipe these vaults (none is scheduled for 2026 per current Stellar docs; verified 17 Dec that no reset occurred).</li>
           <li>The owner must approve every invoice — the control is also the friction; no batch approval yet.</li>
-          <li>Native XLM tested end-to-end; designed to accept any SAC token id (e.g. USDC), untested for other tokens.</li>
+          <li>Native XLM and Circle testnet USDC tested end-to-end; other SAC tokens are untested, not claimed.</li>
           <li>No x402/MPP settlement claim: policy gate only, for the reasons documented in the repo.</li>
         </ul></div>
     </div>
@@ -460,7 +478,7 @@ show(isNaN(startStep) ? 0 : startStep-1);
 (function(){
   var RPC="https://soroban-testnet.stellar.org";
   var OWNER="GAZCX75RRQ5IAIUV65AZSBE76D6NSFZB2W4YVDHCMHHZSHTO5XEE3FFM";
-  var CONTRACT="CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI";
+  var CONTRACT="CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE";
   function b32decode(s){
     var alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits=0, val=0, out=[];
     for(var i=0;i<s.length;i++){ val=(val<<5)|alpha.indexOf(s[i]); bits+=5;
@@ -513,7 +531,7 @@ show(isNaN(startStep) ? 0 : startStep-1);
   function xlm(stroops){ return (Number(stroops)/1e7).toString(); }
   function fallback(why){
     $("live-badge").innerHTML = "Live demo vault <b>recorded state (live RPC unreachable here)</b>";
-    $("policy-src").innerHTML = "Replay source: <b>recorded proof (proof.json)</b>. Live get_policy on the fresh vault unavailable in this browser ("+why+"); recorded live-vault state: funded 60 XLM, spent 0, revoked: false, expires 31 Jan 2027.";
+    $("policy-src").innerHTML = "Replay source: <b>recorded proof (proof.json)</b>. Live get_policy on the fresh vault unavailable in this browser ("+why+"); recorded live-vault state: funded 60 XLM, spent 0, revoked: false, policy expires 31 Mar 2027.";
   }
   try{
     fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -538,11 +556,14 @@ show(isNaN(startStep) ? 0 : startStep-1);
   var AGENT="GBAVYQRG6FI6JYWDGFASXQ2ASPYNTRF2APZCU3JANHOEVWYTLUX2J5H5";
   var SUPPLIER="GC36SY3SF6V2YDWRVTMKGQ37UJ6QVF6ASLK4HB6XTUHCHL7POKFKKB7Z";
   var WRONG="GAOGFA33LLG23M5FGTJSSV2WWJL7J32OVXQNR24EYT64VEWNTDXFETQI";
-  var VAULT="CCZPD6QBHSZBOXZEZU7NKHK2PEFMPOINVIN62YV2SAWAIZYF7HDBGCRI";
-  var ERRORS={1:"AlreadyInitialized",2:"NotInitialized",3:"InvalidPolicy",
-    4:"Unauthorized",5:"Revoked",6:"AlreadyRevoked",7:"Expired",
-    8:"WrongDestination",9:"OverPerPaymentCap",10:"OverTotalCap",
-    11:"InvalidAmount",12:"InsufficientBalance"};
+  var VAULT="CBU75UFEE2CSFLVNZQSQSBPKOFJTPNAV4ELZIH4RWFCQSB4ARWNMVNNE";
+  var ERRORS={1:"InvalidPolicy",2:"Unauthorized",3:"Revoked",4:"AlreadyRevoked",
+    5:"Expired",6:"WrongDestination",7:"OverPerPaymentCap",8:"OverTotalCap",
+    9:"InvalidAmount",10:"InsufficientBalance",11:"OverWindowCap",
+    12:"InvoiceNotApproved",13:"InvoiceAlreadyUsed",14:"WrongSupplierForInvoice",
+    15:"OverInvoiceAmount",16:"InvoiceExpired",17:"InvoiceAlreadyApproved",
+    18:"SupplierAlreadyAllowed",19:"SupplierNotAllowed",20:"AllowlistFull",
+    21:"InvoiceCancelled",22:"WindowHistoryFull"};
   function b32decode(s){var alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",bits=0,val=0,out=[];
     for(var i=0;i<s.length;i++){val=(val<<5)|alpha.indexOf(s[i]);bits+=5;
       if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8;}}
@@ -557,17 +578,17 @@ show(isNaN(startStep) ? 0 : startStep-1);
     for(i=0;i<8;i++)out.push(0);
     for(i=7;i>=0;i--)out.push(Number((lo>>BigInt(i*8))&255n));
     return out;}
-  function scString(s){return i32(14).concat(xdrStr(s));}
-  function payEnvelope(dest,stroops,invoice){
+  function scBytesN32(bytes){return i32(13).concat(i32(32),bytes);}
+  function payEnvelope(dest,stroops,invoiceIdBytes){
     var tx=[].concat(i32(2),i32(0),b32decode(AGENT),i32(100),i32(0),i32(0),
       i32(0),i32(0),i32(1),i32(0),i32(24),i32(0),
       i32(1),b32decode(VAULT),xdrStr("pay"),i32(3),
-      scAddress(dest),scI128(stroops),scString(invoice),
+      scBytesN32(invoiceIdBytes),scAddress(dest),scI128(stroops),
       i32(0),i32(0),i32(0));
     var bin="";tx.forEach(function(b){bin+=String.fromCharCode(b);});
     return btoa(bin);}
   var preset=$("sb-preset"),destEl=$("sb-dest"),amtEl=$("sb-amount"),
-      invEl=$("sb-invoice"),runBtn=$("sb-run");
+      invEl=$("sb-invoice"),maxEl=$("sb-max"),runBtn=$("sb-run");
   var qs=new URLSearchParams(location.search);
   if(qs.get("sandbox")==="wrong"){preset.value="wrong";destEl.value=WRONG;}
   if(qs.get("sandbox")==="supplier"){preset.value="supplier";destEl.value=SUPPLIER;}
@@ -581,33 +602,36 @@ show(isNaN(startStep) ? 0 : startStep-1);
   function verdict(kind,main,small){
     var v=$("sb-verdict");v.className="verdict "+kind;
     v.innerHTML=main+"<small>"+small+"</small>";}
-  function offlineCheck(dest,xlm){
-    /* Policy-state-driven fallback, labeled as such. Mirrors contract check
-       order for the known live policy: allowlist, per-payment cap, total
-       cap (spent 0), balance (60). Not a contract simulation. */
-    if(dest!==SUPPLIER)return [8,"WrongDestination"];
-    if(xlm<=0)return [7,"InvalidAmount"];
-    if(xlm>25)return [9,"OverPerPaymentCap"];
-    if(xlm>60)return [10,"OverTotalCap"];
+  function offlineCheck(dest,xlm,invoice,maxXlm){
+    /* Recorded-policy fallback, labeled as such: only INV-2026-401 (supplier,
+       max 20) is approved on the live judge vault. Mirrors the contract's
+       refusal order approximately; not a contract simulation. */
+    if(invoice!=="INV-2026-401"||maxXlm!==20)return [12,"InvoiceNotApproved"];
+    if(dest!==SUPPLIER)return [14,"WrongSupplierForInvoice"];
+    if(xlm<=0)return [9,"InvalidAmount"];
+    if(xlm>20)return [15,"OverInvoiceAmount"];
+    if(xlm>25)return [7,"OverPerPaymentCap"];
     return null;}
   runBtn.onclick=function(){
     var dest=destEl.value.trim(), xlm=parseFloat(amtEl.value),
-        invoice=(invEl.value.trim()||"INV-SANDBOX-001").slice(0,32);
+        invoice=(invEl.value.trim()||"INV-2026-401").slice(0,32),
+        maxXlm=parseFloat(maxEl.value);
     if(!/^[GC][A-Z2-7]{55}$/.test(dest)){
       verdict("bad","✕ Invalid destination address.",
         "Enter a 56-character Stellar address starting with G (account) or C (contract).");
       return;}
     if(!(xlm>0)){
       verdict("bad","✕ Invalid amount.","Enter an amount above 0 XLM.");return;}
-    var stroops=Math.round(xlm*1e7);
-    $("sb-attempt").innerHTML='<span class="fn">pay</span>(destination = '+dest.slice(0,8)+'…'+dest.slice(-4)+
-      ',\n  amount = <span class="num">'+xlm+' XLM</span>,\n  invoice_ref = "'+invoice+'")\n  // simulateTransaction vs live vault '+VAULT.slice(0,8)+'…';
+    var stroops=Math.round(xlm*1e7), maxStroops=Math.round((maxXlm||0)*1e7);
+    $("sb-attempt").innerHTML='<span class="fn">pay</span>(invoice_id = sha256("'+invoice+'|approved-supplier|'+maxStroops+'"),\n  destination = '+dest.slice(0,8)+'…'+dest.slice(-4)+
+      ',\n  amount = <span class="num">'+xlm+' XLM</span>)\n  // simulateTransaction vs live v2 vault '+VAULT.slice(0,8)+'…';
     runBtn.disabled=true;runBtn.textContent="Simulating…";
     verdict("neutral","Simulating against live testnet vault…",
       "Soroban RPC simulateTransaction — no signing, nothing submitted.");
-    fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
+    crypto.subtle.digest("SHA-256",new TextEncoder().encode(invoice+"|"+SUPPLIER+"|"+maxStroops))
+    .then(function(buf){ return fetch(RPC,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({jsonrpc:"2.0",id:1,method:"simulateTransaction",
-        params:{transaction:payEnvelope(dest,stroops,invoice)}})})
+        params:{transaction:payEnvelope(dest,stroops,Array.from(new Uint8Array(buf)))}})}); })
     .then(function(r){return r.json();})
     .then(function(j){
       runBtn.disabled=false;runBtn.textContent="Simulate agent payment";
@@ -629,7 +653,7 @@ show(isNaN(startStep) ? 0 : startStep-1);
     })
     .catch(function(e){
       runBtn.disabled=false;runBtn.textContent="Simulate agent payment";
-      var bad=offlineCheck(dest,xlm);
+      var bad=offlineCheck(dest,xlm,invoice,maxXlm);
       if(bad){
         verdict("bad","✕ Blocked — Error(Contract, #"+bad[0]+") "+bad[1]+" (offline check).",
           "Live RPC was unreachable from this browser ("+(e.message||"network/CORS")+
@@ -640,7 +664,7 @@ show(isNaN(startStep) ? 0 : startStep-1);
           "), so this verdict is an offline policy-state check against the recorded live policy — not a contract simulation.");
       }
       $("sb-src").innerHTML="Simulation source: <b>offline policy-state check</b> (live RPC unreachable here). "+
-        "Recorded live policy: supplier-only, 25 XLM/payment, 60 XLM total, funded 60 XLM.";
+        "Recorded live policy: 2 suppliers, 25 XLM/payment, 60 XLM total, 40 XLM/rolling-24h, funded 60 XLM; only INV-2026-401 (max 20) approved.";
     });
   };
 })();

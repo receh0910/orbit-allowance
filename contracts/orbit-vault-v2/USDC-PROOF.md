@@ -1,10 +1,41 @@
-# Orbit Allowance v2 — USDC SAC pre-reset rehearsal proof (14 Dec 2026)
+# Orbit Allowance v2 — FINAL USDC SAC proof (17 Dec 2026)
 
-> **Rehearsal only.** Stellar testnet resets 16 Dec 2026; this contract
-> and these tx links are expected to vanish. Repeat the exact steps
-> below after the reset (scheduled 17 Dec) and update IDs before any
-> DoraHacks submission. This file proves the v2 flow works end-to-end
-> in testnet USDC today; it is not the submission proof.
+> No testnet reset occurred on 16 Dec 2026 (verified on Horizon 17 Dec;
+> see `V2-PROOF.md`). This final USDC run was still re-deployed fresh on
+> 17 Dec for judge-operable proof; the 14 Dec rehearsal below remains
+> valid supporting evidence.
+
+- Vault v2 contract: `CA76JOG2MXYR3TDYHYQXH4GTPKWA4HSC7RI2XSRWXIMFH24UE36ZGC45`
+  — https://lab.stellar.org/r/testnet/contract/CA76JOG2MXYR3TDYHYQXH4GTPKWA4HSC7RI2XSRWXIMFH24UE36ZGC45
+- Token: Circle testnet USDC SAC
+  `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`
+  (asset `USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`)
+- Policy (constructor): two allowlisted suppliers, 20 USDC per payment,
+  40 USDC total, **30 USDC per rolling 24h window**, expires 31 Mar 2027,
+  funded 40 USDC (from the owner's existing testnet USDC balance).
+
+| Step | Tx / result |
+|---|---|
+| Deploy with constructor policy (USDC SAC) | [`7f6352cb…`](https://stellar.expert/explorer/testnet/tx/7f6352cb643331f4ac8c8bd851e9dfdeb6c9439f2273bf14070599a8c6e13459) |
+| Fund 40 USDC | [`476e5037…`](https://stellar.expert/explorer/testnet/tx/476e503738277decae3115a05a86c74a9862e67706dd087f3be1caab1c927d48) |
+| Owner approves INV-2026-501 (max 15 USDC) | [`d9abadc0…`](https://stellar.expert/explorer/testnet/tx/d9abadc07ea15a1dac4864e1c03707bfd8f0398d991795f50b9b5f78dd8c81d6) |
+| Agent pays INV-2026-501, 15 USDC | [`24afd84f…`](https://stellar.expert/explorer/testnet/tx/24afd84f870e970e434ce839d5eabc22283ba882c8afbafadd5d81ed01cfdd2b) |
+| Agent replays INV-2026-501 | simulation-rejected `Error(Contract, #13)` InvoiceAlreadyUsed |
+| Agent pays unapproved invoice | simulation-rejected `Error(Contract, #12)` InvoiceNotApproved |
+| Owner approves INV-2026-502 (max 20 USDC) | [`e897fc4f…`](https://stellar.expert/explorer/testnet/tx/e897fc4f7c83a32e29b09fa58d83206397d3fe4ace2459cbc301fb87f0704daa) |
+| Agent pays INV-2026-502 to wrong supplier | simulation-rejected `Error(Contract, #14)` WrongSupplierForInvoice |
+| Agent pays 20 USDC (15 already in 24h window, cap 30) | simulation-rejected `Error(Contract, #11)` OverWindowCap |
+| Owner revoke + refund (25 USDC) | [`c597214e…`](https://stellar.expert/explorer/testnet/tx/c597214e911cd2782a0159798cee4c893542fd8e754213089cbcda7833071aaa) — vault 0 after |
+| Agent pays after revoke | simulation-rejected `Error(Contract, #3)` Revoked |
+
+Per-invoice audit export: `docs/receipts.csv` / `docs/receipts.json`.
+
+---
+
+# Supporting evidence: 14 Dec 2026 USDC rehearsal proof (still valid — no reset occurred)
+
+> Supporting rehearsal from 14 Dec 2026; the final proof above
+> supersedes it for submission.
 
 - Vault v2 contract: `CCWXR5KNMQQLA2MR5KPFY6UHUHNUPXOBLWLCLSLHOVFQ5HYMG4FCNBYJ`
   — https://lab.stellar.org/r/testnet/contract/CCWXR5KNMQQLA2MR5KPFY6UHUHNUPXOBLWLCLSLHOVFQ5HYMG4FCNBYJ

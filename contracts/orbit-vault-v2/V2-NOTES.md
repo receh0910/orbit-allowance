@@ -101,8 +101,8 @@ Amounts are integer stroops. `expires_at` values are Unix seconds.
   high-volume AP would need one (roadmap, not claimed).
 - `invoice_id` is only as trustworthy as the owner's off-chain hashing
   process; the contract enforces the binding, not the document's truth.
-- Native XLM SAC tested end-to-end. Designed to accept any SAC token
-  id (e.g. USDC); other tokens are untested, not claimed.
+- Native XLM and Circle testnet USDC SACs tested end-to-end; other
+  tokens are untested, not claimed.
 - One agent and one policy per vault instance; deploy one vault per job.
 - No x402/MPP surface in the contract itself; that belongs in the agent
   tool layer calling `pay` (separate stage-2 work).
@@ -128,6 +128,6 @@ authorization.
 Optimized WASM: 16,977 bytes (`stellar contract build --package
 orbit-vault-v2`), vs v1's 8,110 bytes.
 
-Pre-reset testnet rehearsal: see [`V2-PROOF.md`](./V2-PROOF.md).
-Final deploy + proof must be redone after the 16 Dec 2026 testnet
-reset, before any submission.
+Final testnet proof (17 Dec 2026, XLM + USDC): see
+[`V2-PROOF.md`](./V2-PROOF.md) and [`USDC-PROOF.md`](./USDC-PROOF.md).
+No testnet reset occurred on 16 Dec 2026 (verified on Horizon).
